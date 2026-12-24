@@ -1,0 +1,47 @@
+{
+  "name": "SKSSF Taluk Wing Calicut — Committee Portal",
+  "short_name": "SKSSF Calicut",
+  "description": "Committee Portal, Project Reporting with Photos & Videos, Admin Marking, and Live Rank Board.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0E2436",
+  "theme_color": "#0E2436",
+  "lang": "en",
+  "categories": ["productivity", "utilities", "social"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Live Rank Board",
+      "short_name": "Ranking",
+      "url": "/leaderboard",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Works & Voting",
+      "short_name": "Works",
+      "url": "/works",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Add Project / Report",
+      "short_name": "Submit",
+      "url": "/area/submit",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

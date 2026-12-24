@@ -1,0 +1,108 @@
+export const COPY = {
+  en: {
+    brandSubtitle: 'Official Committee Portal & Live Rank Board',
+    districtTag: 'SKSSF TALUK WING CALICUT',
+    nav: {
+      home: 'Home',
+      leaderboard: 'Ranking',
+      areas: 'Committees',
+      works: 'Works',
+      help: 'Help',
+      login: 'Login',
+      adminPanel: 'Admin Panel',
+      areaPanel: 'My Committee',
+      logout: 'Sign Out',
+    },
+    hero: {
+      eyebrow: 'SKSSF TALUK WING CALICUT',
+      title: 'Every committee. Live marks & transparent rankings.',
+      subtitle:
+        'Create your committee account, submit projects and reports with photos and videos, get approved and marked by Admin, and watch the live rank board update automatically.',
+      primaryCta: 'View live rank board',
+      secondaryCta: 'Create committee / Login',
+      statAreas: 'Committees',
+      statPoints: 'Approved Works',
+      statPanel: 'Admin Panel',
+    },
+    mission: {
+      title: 'Simple workflow for every committee',
+      body: 'Every registered committee can upload project reports with photos and videos. Once Admin approves and awards marks, total marks and rankings update automatically across the entire portal.',
+    },
+    roles: {
+      title: 'Two clear portals & public rank board',
+      adminTitle: 'Taluk Admin',
+      adminDesc: 'Review submitted photos and videos, approve with marks (OK) or reject, manage committees, upload logos, and send announcements.',
+      areaTitle: 'Committee Portal',
+      areaDesc: 'Create your own committee account in one step, submit projects and reports with photos & videos, and track marks and rank.',
+      publicTitle: 'Live Rank Board',
+      publicDesc: 'View every committee ranked automatically by total marks, inspect approved works, and vote for impactful projects.',
+    },
+    flow: {
+      title: 'From project upload to live rank board',
+      steps: [
+        { code: '01', name: 'Create Committee', desc: 'Sign up directly with your committee name and email — no extra member setup.' },
+        { code: '02', name: 'Add Project / Report', desc: 'Upload project details along with photos, videos, or PDF proof.' },
+        { code: '03', name: 'Admin Approve & Mark', desc: 'Admin watches photos/videos and clicks OK with a mark — or rejects.' },
+        { code: '04', name: 'Auto Marks Sum', desc: 'Awarded marks are added immediately to the committee total.' },
+        { code: '05', name: 'Live Rank Board', desc: 'Highest total marks ranks #1 automatically on the Home page & Ranking tab.' },
+      ],
+    },
+    awards: {
+      bestTitle: 'Best Project of the Month',
+      excellenceTitle: 'Top Ranked Committee',
+    },
+  },
+  ml: {
+    brandSubtitle: 'കമ്മിറ്റി പോർട്ടലും തത്സമയ റാങ്ക് ബോർഡും',
+    districtTag: 'SKSSF താലൂക്ക് വിംഗ് കാലിക്കറ്റ്',
+    nav: {
+      home: 'ഹോം',
+      leaderboard: 'റാങ്കിംഗ്',
+      areas: 'കമ്മിറ്റികൾ',
+      works: 'വർക്കുകൾ',
+      help: 'ഹെൽപ്പ്',
+      login: 'ലോഗിൻ',
+      adminPanel: 'അഡ്മിൻ പാനൽ',
+      areaPanel: 'എന്റെ കമ്മിറ്റി',
+      logout: 'പുറത്തുകടക്കുക',
+    },
+    hero: {
+      eyebrow: 'SKSSF താലൂക്ക് വിംഗ് കാലിക്കറ്റ്',
+      title: 'എല്ലാ കമ്മിറ്റികൾക്കും സുതാര്യമായ റാങ്കും മാർക്കും.',
+      subtitle:
+        'കമ്മിറ്റി അക്കൗണ്ട് തുടങ്ങി ഫോട്ടോകളും വീഡിയോകളും സഹിതം പ്രോജക്റ്റുകളും റിപ്പോർട്ടുകളും സമർപ്പിക്കാം. അഡ്മിൻ അപ്രൂവ് ചെയ്ത് മാർക്ക് നൽകുമ്പോൾ റാങ്ക് ബോർഡ് ഓട്ടോമാറ്റിക്കായി അപ്ഡേറ്റ് ആകും.',
+      primaryCta: 'തത്സമയ റാങ്ക് ബോർഡ്',
+      secondaryCta: 'കമ്മിറ്റി ക്രിയേറ്റ് / ലോഗിൻ',
+      statAreas: 'കമ്മിറ്റികൾ',
+      statPoints: 'അപ്രൂവ് ചെയ്ത വർക്കുകൾ',
+      statPanel: 'അഡ്മിൻ പാനൽ',
+    },
+    mission: {
+      title: 'ലളിതമായ പ്രവർത്തന രീതി',
+      body: 'രജിസ്റ്റർ ചെയ്യുന്ന ഓരോ കമ്മിറ്റിക്കും ഫോട്ടോ, വീഡിയോ സഹിതം പ്രോജക്റ്റുകളും റിപ്പോർട്ടുകളും ആഡ് ചെയ്യാം. അഡ്മിൻ അപ്രൂവ് ചെയ്ത് മാർക്ക് നൽകിയാൽ റാങ്കിംഗിൽ ഉടൻ കാണാം.',
+    },
+    roles: {
+      title: 'പോർട്ടൽ സൗകര്യങ്ങൾ',
+      adminTitle: 'Taluk Admin',
+      adminDesc: 'ഫോട്ടോകളും വീഡിയോകളും പരിശോധിച്ച് അപ്രൂവ് ചെയ്ത് മാർക്ക് നൽകുക (OK) അല്ലെങ്കിൽ റിജക്ട് ചെയ്യുക, അറിയിപ്പുകൾ അയക്കുക.',
+      areaTitle: 'Committee Portal',
+      areaDesc: 'നേരിട്ട് കമ്മിറ്റി അക്കൗണ്ട് ക്രിയേറ്റ് ചെയ്ത് പ്രോജക്റ്റുകളും ഫോട്ടോ/വീഡിയോ റിപ്പോർട്ടുകളും സമർപ്പിക്കാം.',
+      publicTitle: 'Live Rank Board',
+      publicDesc: 'ഏറ്റവും കൂടുതൽ മാർക്ക് ഉള്ള കമ്മിറ്റികളുടെ തത്സമയ റാങ്കിംഗും വർക്കുകൾക്ക് വോട്ട് ചെയ്യാനുള്ള സൗകര്യവും.',
+    },
+    flow: {
+      title: 'പ്രവർത്തന ഘട്ടങ്ങൾ',
+      steps: [
+        { code: '01', name: 'കമ്മിറ്റി ക്രിയേറ്റ്', desc: 'കമ്മിറ്റി പേരും ഇമെയിലും നൽകി നേരിട്ട് അക്കൗണ്ട് തുടങ്ങാം.' },
+        { code: '02', name: 'പ്രോജക്റ്റ് / റിപ്പോർട്ട്', desc: 'ഫോട്ടോകളും വീഡിയോകളും സഹിതം പ്രോജക്റ്റുകൾ അപ്‌ലോഡ് ചെയ്യാം.' },
+        { code: '03', name: 'അപ്രൂവ് & മാർക്ക്', desc: 'അഡ്മിൻ പരിശോധിച്ച് മാർക്ക് നൽകി OK ചെയ്യുകയോ റിജക്ട് ചെയ്യുകയോ ചെയ്യാം.' },
+        { code: '04', name: 'ടോട്ടൽ മാർക്ക്', desc: 'നൽകുന്ന ഓരോ മാർക്കും കമ്മിറ്റിയുടെ ടോട്ടൽ മാർക്കിലേക്ക് ഉടൻ ചേരും.' },
+        { code: '05', name: 'ഓട്ടോ റാങ്ക് ബോർഡ്', desc: 'ഏറ്റവും കൂടുതൽ മാർക്ക് ഉള്ള കമ്മിറ്റി ഹോം പേജിലും റാങ്ക് ബോർഡിലും ഒന്നാമതെത്തും.' },
+      ],
+    },
+    awards: {
+      bestTitle: 'ഈ മാസത്തെ മികച്ച പ്രോജക്റ്റ്',
+      excellenceTitle: 'ടോപ് റാങ്ക്ഡ് കമ്മിറ്റി',
+    },
+  },
+};

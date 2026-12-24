@@ -1,0 +1,75 @@
+name: Deploy Static Frontend to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npx vite build --base="/${{ github.event.repository.name }}/"
+
+      - name: Prefix public asset paths for GitHub Pages subpath
+        env:
+          REPO_BASE: /${{ github.event.repository.name }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const base = process.env.REPO_BASE.replace(/\/+$/, "");
+            function walk(dir) {
+              for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, ent.name);
+                if (ent.isDirectory()) walk(full);
+                else if (/\.(html|js|css|webmanifest)$/.test(ent.name)) {
+                  let text = fs.readFileSync(full, "utf8");
+                  const next = text
+                    .replace(/(["'\''\(])\/images\//g, `$1${base}/images/`)
+                    .replace(/(["'\''\(])\/icons\//g, `$1${base}/icons/`)
+                    .replace(/(["'\''\(])\/manifest\.webmanifest/g, `$1${base}/manifest.webmanifest`)
+                    .replace(/(["'\''\(])\/sw\.js/g, `$1${base}/sw.js`);
+                  if (next !== text) fs.writeFileSync(full, next, "utf8");
+                }
+              }
+            }
+            walk("dist");
+          '
+
+      - name: Add SPA fallback for client routes
+        run: cp dist/index.html dist/404.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

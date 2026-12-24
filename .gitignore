@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+server/node_modules/
+
+# Production build output
+dist/
+
+# Environment variables & secrets (keep .env.example files)
+.env
+.env.*
+!.env.example
+server/.env
+server/.env.*
+!server/.env.example
+
+# Runtime data, backups, and user uploads
+server/.mongo-data/
+server/backups/*.json
+server/uploads/*
+!server/uploads/.gitkeep
+
+# Local tooling / OS artifacts
+.agents/
+.vercel/
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
