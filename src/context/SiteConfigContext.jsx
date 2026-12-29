@@ -3,16 +3,16 @@ import { apiRequest } from '../lib/api';
 
 const SiteConfigContext = createContext({
   siteLogoUrl: '/images/logo.jpg',
-  districtName: 'SKSSF TALUK WING CALICUT',
-  districtNameMl: 'SKSSF താലൂക്ക് വിംഗ് കാലിക്കറ്റ്',
+  districtName: 'SKSSF TWALABA WING CALICUT',
+  districtNameMl: 'SKSSF ത്വലബ വിംഗ് കാലിക്കറ്റ്',
   refreshSiteConfig: () => {},
 });
 
 export function SiteConfigProvider({ children }) {
   const [siteConfig, setSiteConfig] = useState({
     siteLogoUrl: '/images/logo.jpg',
-    districtName: 'SKSSF TALUK WING CALICUT',
-    districtNameMl: 'SKSSF താലൂക്ക് വിംഗ് കാലിക്കറ്റ്',
+    districtName: 'SKSSF TWALABA WING CALICUT',
+    districtNameMl: 'SKSSF ത്വലബ വിംഗ് കാലിക്കറ്റ്',
   });
 
   const refreshSiteConfig = useCallback(async () => {
@@ -22,11 +22,11 @@ export function SiteConfigProvider({ children }) {
       const customName =
         data.districtName && data.districtName !== 'District Committee'
           ? data.districtName
-          : 'SKSSF TALUK WING CALICUT';
+          : 'SKSSF TWALABA WING CALICUT';
       const customNameMl =
         data.districtNameMl && data.districtNameMl !== 'ജില്ലാ സമിതി'
           ? data.districtNameMl
-          : 'SKSSF താലൂക്ക് വിംഗ് കാലിക്കറ്റ്';
+          : 'SKSSF ത്വലബ വിംഗ് കാലിക്കറ്റ്';
       setSiteConfig({
         siteLogoUrl: logo,
         districtName: customName,

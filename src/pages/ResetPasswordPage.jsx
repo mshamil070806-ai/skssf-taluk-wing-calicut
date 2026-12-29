@@ -42,7 +42,7 @@ export function ResetPasswordPage() {
         <Link to="/" className="inline-flex items-center gap-2.5 text-[#0E2436] mb-6" translate="no">
           <BrandLogo size={38} />
           <span className="text-sm font-extrabold uppercase">
-            <span className="font-cooper text-base">SKSSF</span> TALUK WING CALICUT
+            <span className="font-cooper text-base">SKSSF</span> TWALABA WING CALICUT
           </span>
         </Link>
 

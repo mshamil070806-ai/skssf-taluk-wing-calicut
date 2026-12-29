@@ -33,13 +33,13 @@ export function ForgotPasswordPage() {
         <Link to="/" className="inline-flex items-center gap-2.5 text-[#0E2436] mb-6" translate="no">
           <BrandLogo size={38} />
           <span className="text-sm font-extrabold uppercase">
-            <span className="font-cooper text-base">SKSSF</span> TALUK WING CALICUT
+            <span className="font-cooper text-base">SKSSF</span> TWALABA WING CALICUT
           </span>
         </Link>
 
         <h1 className="font-display text-2xl font-semibold text-[#0E2436]">Reset your password</h1>
         <p className="mt-1.5 text-sm text-[#4B6478]">
-          Enter your registered email to generate a 30-minute secure reset link.
+          Enter your registered email to ask the administrator for a password reset.
         </p>
 
         {result ? (
@@ -47,14 +47,6 @@ export function ForgotPasswordPage() {
             <div className="rounded-lg border border-[#5EEAD4] bg-[#CCFBF1]/50 p-4 text-sm text-[#0F5E59]">
               {result.message}
             </div>
-            {result.devResetPath && (
-              <div className="rounded-lg border border-[#0D9488]/40 bg-[#F0FDFA] p-4 text-xs text-[#10283B]">
-                <p className="font-bold text-[#0F766E] mb-1">Local Development Reset Link:</p>
-                <Link to={result.devResetPath} className="font-semibold underline break-all text-[#0E2436]">
-                  {result.devResetPath}
-                </Link>
-              </div>
-            )}
             <Link to="/login" className="block text-center text-sm font-semibold text-[#0E2436] underline">
               Back to Sign In
             </Link>
@@ -90,7 +82,7 @@ export function ForgotPasswordPage() {
               disabled={loading}
               className="btn-civic w-full rounded-lg bg-[#0E2436] py-2.5 text-sm font-bold text-white hover:bg-[#134054] disabled:opacity-60"
             >
-              {loading ? 'Generating link…' : 'Send Reset Link'}
+              {loading ? 'Sending request…' : 'Request a password reset'}
             </button>
             <Link to="/login" className="block text-center text-xs font-semibold text-[#4B6478] hover:text-[#0E2436]">
               Return to Sign In

@@ -8,7 +8,9 @@ import { Navbar } from '../components/ui/Navbar';
 import { Footer } from '../components/ui/Footer';
 import { Modal } from '../components/ui/Modal';
 import { MediaLightbox } from '../components/ui/MediaLightbox';
-import { TopCommittees } from '../components/ui/TopCommittees';
+import { TopRankings } from '../components/ui/TopRankings';
+import { UnreadNotice } from '../components/ui/UnreadNotice';
+import { HeroMotionScene } from '../components/motion/HeroMotionScene';
 import { useLiveData } from '../lib/useLiveData';
 import { useLang } from '../context/LangContext';
 import { useAuth } from '../context/AuthContext';
@@ -63,7 +65,7 @@ function PortalLinks({ user, ml }) {
   const links = [
     admin ? ['/admin/areas?new=1', UsersRound, ml ? 'കമ്മിറ്റി ചേർക്കുക' : 'Add committee']
       : user ? ['/area/reports', NotebookText, ml ? 'എന്റെ റിപ്പോർട്ടുകൾ' : 'My reports']
-      : ['/register', UsersRound, ml ? 'കമ്മിറ്റി രജിസ്റ്റർ ചെയ്യുക' : 'Register a committee'],
+      : ['/register', UsersRound, ml ? 'അക്കൗണ്ട് തുറക്കുക' : 'Create an account'],
     admin ? ['/admin/announcements', Megaphone, ml ? 'അറിയിപ്പ് നൽകുക' : 'Post announcement']
       : ['/areas', ClipboardCheck, ml ? 'കമ്മിറ്റികൾ' : 'Committee directory'],
     admin ? ['/admin/announcements?tab=inbox', MessagesSquare, ml ? 'സന്ദേശങ്ങൾ' : 'Committee messages']
@@ -71,7 +73,7 @@ function PortalLinks({ user, ml }) {
   ];
   return (
     <section className="home-panel">
-      <h2>{admin ? (ml ? 'അഡ്മിൻ' : 'Administration') : (ml ? 'കമ്മിറ്റി പോർട്ടൽ' : 'Committee portal')}</h2>
+      <h2>{admin ? (ml ? 'അഡ്മിൻ' : 'Administration') : (ml ? 'അംഗങ്ങളുടെ പോർട്ടൽ' : 'Member portal')}</h2>
       <div>
         {links.map(([to, Icon, label]) => (
           <Link className="home-list-link" key={to} to={to}>
@@ -86,7 +88,7 @@ function PortalLinks({ user, ml }) {
 export function HomePage() {
   const { user } = useAuth();
   const ml = useLang().lang === 'ml';
-  const [period, setPeriod] = useState('overall');
+
   const [work, setWork] = useState(null);
   const { data, error, refresh } = useLiveData('/api/public/overview');
   const admin = user?.role === 'admin';
@@ -100,28 +102,28 @@ export function HomePage() {
     <>
       <Navbar />
       <main id="main-content" className="home-page">
-        <section className="coast-hero">
-          <img className="coast-mural" src="/images/calicut-coast.webp" alt="" fetchPriority="high" width="2172" height="724" />
+        <section className="study-hero">
+          <HeroMotionScene />
           <div className="portal-wrap">
             <div className="hero-copy">
               <h1 translate="no">
-                <span>SKSSF</span> Taluk Wing Calicut
+                <span>SKSSF</span> Twalaba Wing Calicut
               </h1>
-              <p>{ml ? 'പ്രവർത്തന റിപ്പോർട്ടുകൾ സമർപ്പിക്കാം, മാർക്കുകളും കമ്മിറ്റി റാങ്കുകളും അറിയാം.' :
-                'Submit activity reports, track your marks and follow the latest committee rankings.'}</p>
+              <p>{ml ? 'പ്രവർത്തന റിപ്പോർട്ടുകൾ സമർപ്പിക്കാം. മാർക്കും റാങ്കും അറിയാം.' :
+                'Submit your project reports, track your marks and see where you rank.'}</p>
               <div className="hero-actions">
-                <Link to="/leaderboard" className="portal-btn"><Trophy size={19} />{ml ? 'സ്കോർബോർഡ്' : 'View scoreboard'}</Link>
-                <Link to={admin ? '/admin/evaluations' : '/area/submit'} className="portal-btn portal-btn-outline">
+                <Link to={admin ? '/admin/evaluations' : '/area/submit'} className="portal-btn">
                   <ActionIcon size={19} />{admin ? (ml ? 'പരിശോധിക്കുക' : 'Review reports') : (ml ? 'റിപ്പോർട്ട് നൽകുക' : 'Submit report')}
                 </Link>
+                <Link to="/leaderboard" className="portal-btn portal-btn-outline"><Trophy size={18} />{ml ? 'റാങ്ക് പട്ടിക' : 'Scoreboard'}</Link>
               </div>
             </div>
           </div>
         </section>
         <Notices ml={ml} latest={data?.announcements} config={data?.config} />
         <div className="portal-wrap home-content">
-          <TopCommittees rows={period === 'overall' ? data?.overallLeaderboard : data?.monthlyLeaderboard}
-            period={period} onChange={setPeriod} error={error} refresh={refresh} />
+          {user && !admin && !user.needsProfile && <UnreadNotice />}
+          <TopRankings data={data} error={error} refresh={refresh} />
           {award?.areaId?.slug && (
             <Link to={'/areas/' + award.areaId.slug} className="home-award">
               <Award size={34} />

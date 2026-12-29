@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   LogOut,
@@ -17,6 +17,13 @@ export function DashboardShell({ roleLabel, navItems, mobileNavItems = null, chi
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const close = event => { if (event.key === 'Escape') setSidebarOpen(false); };
+    document.addEventListener('keydown', close);
+    return () => document.removeEventListener('keydown', close);
+  }, [sidebarOpen]);
+
   const handleLogout = async () => {
     await logout();
     navigate('/login');
@@ -28,10 +35,10 @@ export function DashboardShell({ roleLabel, navItems, mobileNavItems = null, chi
         <Link to="/" className="flex items-center gap-2.5 min-w-0" translate="no">
           <BrandLogo size={38} />
           <div className="min-w-0">
-            <span className="block text-[12px] font-extrabold uppercase leading-tight text-white truncate">
-              <span className="font-cooper text-[14px]">SKSSF</span> TALUK WING CALICUT
+            <span className="block text-sm font-bold leading-tight">
+              <strong className="block font-display text-lg">SKSSF</strong> Twalaba Wing Calicut
             </span>
-            <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#5EEAD4] truncate">
+            <span className="block pt-1 text-[11px] font-semibold text-[#f6d089]">
               {roleLabel}
             </span>
           </div>
@@ -58,9 +65,10 @@ export function DashboardShell({ roleLabel, navItems, mobileNavItems = null, chi
               key={item.to}
               to={item.to}
               onClick={() => setSidebarOpen(false)}
+              aria-current={active ? 'page' : undefined}
               className={`group flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
                 active
-                  ? 'bg-white/14 text-[#FFABA0] border border-[#5EEAD4]/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
+                  ? 'bg-white/14 text-white border border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
                   : 'text-white/75 border border-transparent hover:bg-white/8 hover:text-white'
               }`}
             >
@@ -85,12 +93,12 @@ export function DashboardShell({ roleLabel, navItems, mobileNavItems = null, chi
           className="flex items-center gap-2 rounded-xl border border-white/16 bg-white/6 px-3 py-2 text-xs font-medium text-white/85 hover:bg-white/12 hover:text-white transition-colors"
         >
           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-          Public Dashboard
+          View homepage
         </Link>
         <div className="flex items-center justify-between gap-2 pt-1">
           <div className="min-w-0">
             <p className="text-xs font-semibold text-white truncate">{user?.name}</p>
-            <p className="text-[11px] text-white/55 truncate">{user?.area?.name || user?.designation || user?.email}</p>
+            <p className="text-[11px] text-white/55 truncate">{user?.area?.name || user?.email}</p>
           </div>
           <button
             type="button"
@@ -132,27 +140,27 @@ export function DashboardShell({ roleLabel, navItems, mobileNavItems = null, chi
       <div className="flex-1 lg:pl-[260px] flex flex-col min-w-0">
         <header className="sticky top-0 z-30 px-3 sm:px-6 lg:px-8 pt-3">
           <div className="liquid-nav-light rounded-2xl flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5">
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-3 min-w-0 flex-1 basis-40">
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
                 aria-label="Open sidebar navigation"
-                className="lg:hidden rounded-xl border border-[#0E2436]/12 bg-white/65 p-2 text-[#0E2436]"
+                className="shrink-0 lg:hidden rounded-xl border border-[#0E2436]/12 bg-white/65 p-2 text-[#0E2436]"
               >
                 <Menu className="h-5 w-5" aria-hidden="true" />
               </button>
               <div className="min-w-0">
-                <h1 className="font-display text-xl sm:text-2xl font-semibold text-[#0E2436] truncate">
+                <h1 className="font-display text-xl sm:text-2xl font-semibold text-pine wrap-anywhere leading-tight">
                   {title}
                 </h1>
-                {subtitle && <p className="text-xs sm:text-sm text-[#4B6478] truncate">{subtitle}</p>}
+                {subtitle && <p className="text-xs sm:text-sm text-[#4B6478] line-clamp-2 wrap-anywhere">{subtitle}</p>}
               </div>
             </div>
-            {headerActions && <div className="flex items-center gap-2.5 flex-wrap">{headerActions}</div>}
+            {headerActions && <div className="flex items-center gap-2.5 flex-wrap ml-auto">{headerActions}</div>}
           </div>
         </header>
 
-        <main className="flex-1 px-3 sm:px-6 lg:px-8 py-5 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto min-w-0">
+        <main id="main-content" className="flex-1 px-3 sm:px-6 lg:px-8 py-5 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto min-w-0">
           {children}
         </main>
       </div>

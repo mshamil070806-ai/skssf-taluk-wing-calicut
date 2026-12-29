@@ -19,6 +19,7 @@ import { LoginPage } from './pages/LoginPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
 
+import { AreaProfileSettingsPage } from './pages/area/AreaProfileSettingsPage';
 import { AreaDashboardPage } from './pages/area/AreaDashboardPage';
 import { AreaSubmitReportPage } from './pages/area/AreaSubmitReportPage';
 import { AreaReportsPage } from './pages/area/AreaReportsPage';
@@ -36,6 +37,8 @@ import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
 
 function RequireRole({ roles, children }) {
   const { user, loading } = useAuth();
+  const location = useLocation();
+  const from = location.pathname + location.search;
   if (loading) {
     return (
       <div className="min-h-dvh flex items-center justify-center liquid-ambient-light text-sm font-semibold text-[#0E2436]">
@@ -43,30 +46,33 @@ function RequireRole({ roles, children }) {
       </div>
     );
   }
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to="/login" state={{ from }} replace />;
   if (!roles.includes(user.role)) {
     return <Navigate to={user.role === 'admin' ? '/admin' : '/area'} replace />;
+  }
+  if (user.needsProfile && location.pathname !== '/area/profile') {
+    return <Navigate to="/area/profile" state={{ from }} replace />;
   }
   return children;
 }
 
 function ScrollManager({ children }) {
   const location = useLocation();
-  const isDashboard = location.pathname.startsWith('/admin') || location.pathname.startsWith('/area');
+  const isDashboard = /^\/(area|admin)(\/|$)/.test(location.pathname);
   const isAuthPage = ['/login', '/register', '/forgot-password'].includes(location.pathname) || location.pathname.startsWith('/reset-password/');
 
   useEffect(() => {
     if (!location.hash) {
       window.scrollTo(0, 0);
     } else {
-      const target = document.querySelector(location.hash);
+      const target = document.getElementById(location.hash.slice(1));
       if (target) target.scrollIntoView({ behavior: 'smooth' });
     }
   }, [location.pathname, location.hash]);
 
   return (
-    <SmoothScroll enabled={!isDashboard}>
-      {!isDashboard && <ScrollProgressRail />}
+    <SmoothScroll enabled={!isDashboard && !isAuthPage}>
+      {!isDashboard && !isAuthPage && <ScrollProgressRail />}
       {children}
       {!isDashboard && !isAuthPage && (
         <>
@@ -107,12 +113,14 @@ export default function App() {
                   <Route path="/gallery" element={<Navigate to="/" replace />} />
 
                   {/* Area Committee & Member Portal */}
-                  <Route path="/area" element={<RequireRole roles={['area', 'member', 'admin']}><AreaDashboardPage /></RequireRole>} />
+                  <Route path="/area/profile" element={<RequireRole roles={['area', 'member']}><AreaProfileSettingsPage /></RequireRole>} />
+                  <Route path="/area" element={<RequireRole roles={['area', 'member']}><AreaDashboardPage /></RequireRole>} />
                   <Route path="/area/submit" element={<RequireRole roles={['area', 'member', 'admin']}><AreaSubmitReportPage /></RequireRole>} />
-                  <Route path="/area/reports" element={<RequireRole roles={['area', 'member', 'admin']}><AreaReportsPage /></RequireRole>} />
+                  <Route path="/area/reports" element={<RequireRole roles={['area', 'member']}><AreaReportsPage /></RequireRole>} />
                   <Route path="/area/reports/:id/edit" element={<RequireRole roles={['area', 'member', 'admin']}><AreaSubmitReportPage /></RequireRole>} />
-                  <Route path="/area/scores" element={<RequireRole roles={['area', 'member', 'admin']}><AreaScoresPage /></RequireRole>} />
-                  <Route path="/area/notifications" element={<RequireRole roles={['area', 'member', 'admin']}><AreaNotificationsPage /></RequireRole>} />
+                  <Route path="/area/scores" element={<RequireRole roles={['area', 'member']}><AreaScoresPage /></RequireRole>} />
+                  <Route path="/area/notifications" element={<RequireRole roles={['area', 'member']}><AreaNotificationsPage /></RequireRole>} />
+                  <Route path="/area/help" element={<RequireRole roles={['area', 'member', 'admin']}><HelpPage portal="area" /></RequireRole>} />
 
                   {/* District Admin Central Panel */}
                   <Route path="/admin" element={<RequireRole roles={['admin']}><AdminDashboardPage /></RequireRole>} />
@@ -123,6 +131,7 @@ export default function App() {
                   <Route path="/admin/announcements" element={<RequireRole roles={['admin']}><AdminAnnouncementsPage /></RequireRole>} />
                   <Route path="/admin/audit" element={<RequireRole roles={['admin']}><AdminAuditPage /></RequireRole>} />
                   <Route path="/admin/settings" element={<RequireRole roles={['admin']}><AdminSettingsPage /></RequireRole>} />
+                  <Route path="/admin/help" element={<RequireRole roles={['admin']}><HelpPage portal="admin" /></RequireRole>} />
 
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>

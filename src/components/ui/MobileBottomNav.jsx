@@ -47,12 +47,12 @@ export function MobileBottomNav({ items = null, onAction = null, portalMode = fa
           const inner = (
             <span
               className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-2 min-h-[48px] transition-colors ${
-                active ? 'bg-[#0E2436] text-white shadow-sm' : 'text-[#4B6478] active:bg-[#0E2436]/8'
+                active ? 'bg-pine text-white shadow-sm' : 'text-[#4B6478] active:bg-[#0E2436]/8'
               }`}
             >
               <span className="relative">
                 <Icon
-                  className={`h-[18px] w-[18px] ${active ? 'text-[#5EEAD4]' : ''}`}
+                  className={`h-[18px] w-[18px] ${active ? 'text-[#ffd687]' : ''}`}
                   aria-hidden="true"
                 />
                 {item.badge > 0 && (

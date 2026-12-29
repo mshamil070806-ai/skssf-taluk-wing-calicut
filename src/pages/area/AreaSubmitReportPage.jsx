@@ -62,15 +62,15 @@ function ReportForm({ id }) {
       if (!active) return;
       const report = result?.report;
       const list = options.areas;
-      const areaId = report?.areaId?._id || (isAdmin ? list[0]?._id : user?.areaId);
-      if (!list.some((area) => area._id === areaId)) {
+      const areaId = report ? report.areaId?._id : (isAdmin ? list[0]?._id : user?.areaId);
+      if ((areaId || (isAdmin && !report)) && !list.some((area) => area._id === areaId)) {
         throw new Error(isAdmin ? 'Add an active committee before submitting reports.' : 'Please ask the administrator to link your account to an active committee.');
       }
       if (report && !['submitted', 'revision_requested'].includes(report.status)) {
         throw new Error('This report has already been reviewed and can no longer be edited.');
       }
       setAreas(list);
-      setSelectedAreaId(areaId);
+      setSelectedAreaId(areaId || '');
       setCriteria(options.criteria);
       setMaxUploadMb(options.maxUploadMb);
       if (report) {
@@ -136,7 +136,7 @@ function ReportForm({ id }) {
     setSubmitting(true);
     try {
       const fd = new FormData();
-      fd.append('areaId', selectedAreaId);
+      if (isAdmin && selectedAreaId) fd.append('areaId', selectedAreaId);
       Object.entries(form).forEach(([k, v]) => fd.append(k, String(v)));
       if (isEditing) {
         fd.append('keepEvidence', JSON.stringify(existingEvidence.map((ev) => ev.filename)));
@@ -225,7 +225,7 @@ function ReportForm({ id }) {
   return (
     <AreaShell
       title={isEditing ? 'Edit report' : 'Submit report'}
-      subtitle={isAdmin ? 'Record an activity for a committee' : areas[0]?.name}
+      subtitle={isAdmin ? 'Record an activity for a committee' : areas[0]?.name || user.name}
     >
       <form
         onSubmit={handleSubmit}
@@ -238,7 +238,7 @@ function ReportForm({ id }) {
             <strong>Admin revision note:</strong> {revisionNote}
           </div>
         )}
-        {isAdmin && (
+        {isAdmin && selectedAreaId && (
           <div className="rounded-xl border border-[#0D9488]/35 bg-[#0D9488]/8 p-4">
             <label htmlFor="rep-area-select" className="block text-xs font-bold text-[#0F766E] mb-1.5">
               Select Committee for This Report *
@@ -370,7 +370,7 @@ function ReportForm({ id }) {
 
         <div>
           <label htmlFor="rep-desc" className="block text-xs font-bold text-[#10283B] mb-1.5">
-            What did your committee do? *
+            Describe your work *
           </label>
           <textarea
             id="rep-desc"
@@ -438,7 +438,9 @@ function ReportForm({ id }) {
             />
           </label>
           <p className="mt-2 text-xs text-[#4B6478]">
-            Approved reports and attachments appear publicly. Only include media you can share.
+            {selectedAreaId
+              ? 'Approved committee reports and attachments are public. Only include media you can share.'
+              : 'Only you and the admin can open your files. Your name and marks appear on the scoreboard after review.'}
           </p>
 
           {(existingEvidence.length > 0 || previews.length > 0) && (

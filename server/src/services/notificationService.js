@@ -28,26 +28,34 @@ export async function notify({
   }
 }
 
-// An area on a report alert identifies its sender, not its recipient.
+// Area on an admin alert identifies the sender. A direct message always
+// belongs to its recipient, even when the account has no committee.
 export function notificationFilter(user) {
-  if (user.role === 'admin') return { recipientRole: 'admin' };
+  if (user.role === 'admin') return { recipientRole: 'admin', recipientId: { $in: [null, user._id] } };
   return {
     $or: [
-      { recipientRole: 'all' },
+      { recipientRole: 'all', recipientId: null },
       { recipientRole: 'area', recipientId: user._id },
-      { recipientRole: 'area', recipientId: null, areaId: { $in: user.areaId ? [null, user.areaId] : [null] } },
+      ...(user.areaId ? [{ recipientRole: 'area', recipientId: null, areaId: user.areaId }] : []),
+      // Legacy reminders used a null committee to address the whole portal.
+      // Never treat an unassigned report or score as a broadcast.
+      { recipientRole: 'area', recipientId: null, areaId: null, type: { $in: ['deadline', 'announcement'] } },
     ],
   };
 }
 
-export async function notificationFeed(user, limit = 50, before) {
+export async function notificationFeed(user, limit = 50, { before, selected, unreadOnly } = {}) {
   const filter = notificationFilter(user);
+  const unread = { ...filter, readBy: { $ne: user._id } };
+  const page = { ...(unreadOnly ? unread : filter) };
+  if (selected) page._id = selected;
+  else if (before) page._id = { $lt: before };
   const [rows, unreadCount] = await Promise.all([
-    Notification.find(before ? { ...filter, _id: { $lt: before } } : filter)
+    Notification.find(page)
       .sort({ _id: -1 })
       .limit(limit + 1)
       .lean(),
-    Notification.countDocuments({ ...filter, readBy: { $ne: user._id } }),
+    Notification.countDocuments(unread),
   ]);
   return {
     unreadCount,
@@ -64,7 +72,9 @@ export function mountNotificationRoutes(router) {
   router.get('/notifications', asyncHandler(async (req, res) => {
     const limit = Math.max(1, Math.min(50, parseInt(req.query.limit, 10) || 50));
     const before = typeof req.query.before === 'string' ? req.query.before : undefined;
-    res.json(await notificationFeed(req.user, limit, before));
+    const selected = typeof req.query.notification === 'string' ? req.query.notification : undefined;
+    res.set('Cache-Control', 'private, no-store');
+    res.json(await notificationFeed(req.user, limit, { before, selected, unreadOnly: req.query.unreadOnly === '1' }));
   }));
 
   router.post('/notifications/read-all', asyncHandler(async (req, res) => {

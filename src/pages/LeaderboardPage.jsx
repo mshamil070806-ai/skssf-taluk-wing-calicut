@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
   ResponsiveContainer,
@@ -20,14 +20,94 @@ import { Footer } from '../components/ui/Footer';
 import { AreaCrest } from '../components/ui/AreaCrest';
 import { GlassCard } from '../components/motion/GlassCard';
 import { apiRequest, downloadFile } from '../lib/api';
-import { formatMonthLabel, formatMonthShort, formatNumber } from '../lib/format';
+import { formatMarks, formatMonthLabel, formatMonthShort, formatNumber } from '../lib/format';
 import { useToast } from '../context/ToastContext';
+import { useLang } from '../context/LangContext';
+import { useLiveData } from '../lib/useLiveData';
+import { Podium, RankingTabs } from '../components/ui/TopRankings';
 
 const AREA_COLORS = ['#FF6B57', '#0D9488', '#0E2436', '#0EA5E9', '#8B5CF6'];
 
 export function LeaderboardPage() {
+  const [params, setParams] = useSearchParams();
+  const committees = params.get('view') === 'committees';
+  const monthly = params.get('period') === 'monthly';
+  const change = (showTeams, month) => setParams({
+    view: showTeams ? 'committees' : 'members',
+    ...(month ? { period: 'monthly' } : {}),
+  });
+  const tabs = <RankingTabs committees={committees} onChange={teams => change(teams, monthly)} />;
+  return committees
+    ? <CommitteeRankings tabs={tabs} monthly={monthly} />
+    : <MemberRankings tabs={tabs} monthly={monthly} onChange={month => change(false, month)} />;
+}
+
+function MemberRankings({ tabs, monthly, onChange }) {
+  const ml = useLang().lang === 'ml';
+  const [search, setSearch] = useState('');
+  const { data, error, refresh } = useLiveData('/api/public/members/leaderboard?period=' + (monthly ? 'monthly' : 'overall'));
+  const rows = data?.leaderboard.filter(row => row.name.toLowerCase().includes(search.trim().toLowerCase()));
+  return (
+    <div className="min-h-dvh flex flex-col">
+      <Navbar />
+      <main id="main-content" className="flex-1 portal-wrap pb-20 pt-8 sm:pt-12">
+        <div className="board-header">
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-pine">{ml ? 'റാങ്ക് പട്ടിക' : 'Scoreboard'}</h1>
+          <div className="board-controls">
+            {tabs}
+            <select className="liquid-input rounded-lg px-2 py-2 text-sm font-semibold" aria-label={ml ? 'കാലയളവ്' : 'Ranking period'}
+              value={monthly ? 'monthly' : 'overall'} onChange={e => onChange(e.target.value === 'monthly')}>
+              <option value="overall">{ml ? 'ആകെ' : 'Overall'}</option>
+              <option value="monthly">{ml ? 'പ്രതിമാസം' : 'Monthly'}</option>
+            </select>
+          </div>
+        </div>
+        <p className="text-muted text-sm mb-6">
+          {monthly && data && <strong>{formatMonthLabel(data.activeMonth)} · </strong>}
+          {ml ? 'അംഗീകരിച്ച റിപ്പോർട്ടുകളുടെ ആകെ മാർക്കാണ് റാങ്കിനായി കണക്കാക്കുന്നത്.' : 'Member rankings use the total marks awarded for approved reports.'}
+        </p>
+        <Podium rows={data?.leaderboard} error={error} refresh={refresh} />
+        <section className="liquid-glass rounded-2xl mt-8 overflow-hidden">
+          <div className="flex flex-wrap gap-3 justify-between items-center p-5">
+            <h2 className="text-xl font-bold text-pine">{ml ? 'അംഗങ്ങളുടെ റാങ്ക്' : 'Member rankings'}</h2>
+            <label className="relative">
+              <Search size={16} className="absolute top-3 left-3 text-muted" />
+              <input type="search" aria-label={ml ? 'പേര് തിരയുക' : 'Find a member'} placeholder={ml ? 'പേര് തിരയുക' : 'Find a member'}
+                className="liquid-input w-full rounded-xl py-2 pl-9 pr-3 text-sm" value={search} onChange={e => setSearch(e.target.value)} />
+            </label>
+          </div>
+          <table className="w-full text-left text-sm">
+            <thead className="bg-pine text-white">
+              <tr>
+                <th className="py-3 px-4">{ml ? 'റാങ്ക്' : 'Rank'}</th>
+                <th>{ml ? 'അംഗം' : 'Member'}</th>
+                <th className="hidden sm:table-cell text-right">{ml ? 'മാർക്ക് ലഭിച്ച റിപ്പോർട്ടുകൾ' : 'Marked reports'}</th>
+                <th className="text-right px-5">{ml ? 'മാർക്ക്' : 'Marks'}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#dde6e2] tabular-nums">
+              {rows?.map(row => <tr key={row.rank}>
+                <td className="px-5 py-4 text-leaf font-bold">#{row.rank}</td>
+                <th scope="row" className="wrap-anywhere">{row.name}</th>
+                <td className="hidden sm:table-cell text-right">{row.markedReports}</td>
+                <td className="text-right text-pine font-bold px-5">{formatMarks(row.score)}</td>
+              </tr>)}
+            </tbody>
+          </table>
+          {!rows?.length && !error && <p className="text-center py-9 px-4 text-muted text-sm">
+            {!data ? (ml ? 'ലോഡ് ചെയ്യുന്നു…' : 'Loading…') : search ? (ml ? 'പേര് കണ്ടെത്തിയില്ല.' : 'No members match this name.')
+              : (ml ? 'അഡ്മിൻ മാർക്ക് നൽകിയാൽ പട്ടിക ഇവിടെ കാണാം.' : 'Rankings will appear when the admin awards marks.')}
+          </p>}
+        </section>
+      </main>
+      <Footer />
+    </div>
+  );
+}
+
+function CommitteeRankings({ tabs, monthly }) {
   const { toast } = useToast();
-  const [period, setPeriod] = useState('overall');
+  const [period, setPeriod] = useState(monthly ? 'monthly' : 'overall');
   const [selectedMonth, setSelectedMonth] = useState('');
   const [data, setData] = useState(null);
   const [compareIds, setCompareIds] = useState([]);
@@ -87,8 +167,9 @@ export function LeaderboardPage() {
   return (
     <div className="min-h-dvh liquid-ambient-light flex flex-col">
       <Navbar />
-      <main className="flex-1 pt-[104px] pb-20">
+      <main id="main-content" className="flex-1 pt-8 pb-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mb-5 flex justify-end">{tabs}</div>
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-[#0E2436]/10">
             <div>
               <h1 className="font-display text-3xl sm:text-5xl font-semibold text-[#0E2436]">

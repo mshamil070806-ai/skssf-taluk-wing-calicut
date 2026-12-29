@@ -27,8 +27,10 @@ const editHistorySchema = new mongoose.Schema(
 const activityReportSchema = new mongoose.Schema(
   {
     uniqueId: { type: String, required: true, unique: true, index: true },
-    areaId: { type: mongoose.Schema.Types.ObjectId, ref: 'Area', required: true, index: true },
-    submittedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    // Independent members submit directly. A null committee is never an access group.
+    areaId: { type: mongoose.Schema.Types.ObjectId, ref: 'Area', default: null, index: true },
+    submittedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, immutable: true },
+    submittedByAdmin: { type: Boolean, immutable: true },
     title: { type: String, required: true, trim: true, maxlength: 180 },
     titleMl: { type: String, default: '', trim: true, maxlength: 220 },
     categoryKey: {
@@ -71,6 +73,7 @@ const activityReportSchema = new mongoose.Schema(
 
 activityReportSchema.index({ areaId: 1, month: 1, status: 1 });
 activityReportSchema.index({ status: 1, eventDate: -1 });
+activityReportSchema.index({ submittedBy: 1, submittedAt: -1 });
 activityReportSchema.index({ 'evidence.filename': 1 });
 
 export const ActivityReport = mongoose.model('ActivityReport', activityReportSchema);

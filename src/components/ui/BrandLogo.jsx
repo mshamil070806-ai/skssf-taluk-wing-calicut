@@ -3,7 +3,7 @@ import { useSiteConfig } from '../../context/SiteConfigContext';
 export function BrandName({ className = '' }) {
   return (
     <span translate="no" className={'brand-type ' + className}>
-      <strong>SKSSF</strong> <span>Taluk Wing Calicut</span>
+      <strong>SKSSF</strong> <span>Twalaba Wing Calicut</span>
     </span>
   );
 }

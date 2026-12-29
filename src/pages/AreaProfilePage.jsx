@@ -9,7 +9,7 @@ import {
   CartesianGrid,
   Tooltip,
 } from 'recharts';
-import { ArrowLeft, MapPin, Mail, Phone, Users, Calendar, Award, ThumbsUp, Share2 } from 'lucide-react';
+import { ArrowLeft, MapPin, Users, Calendar, Award, ThumbsUp, Share2 } from 'lucide-react';
 import { Navbar } from '../components/ui/Navbar';
 import { Footer } from '../components/ui/Footer';
 import { AreaCrest } from '../components/ui/AreaCrest';
@@ -71,14 +71,14 @@ export function AreaProfilePage() {
     <div className="min-h-dvh flex flex-col liquid-ambient-light">
       <Navbar overDarkHero />
       <main className="flex-1">
-        <section className="relative liquid-ambient-dark text-white pt-28 pb-14 overflow-hidden">
+        <section className="relative liquid-ambient-dark text-white pt-10 sm:pt-12 pb-14 overflow-hidden">
           <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
             <div className="absolute -top-16 left-[10%] h-[360px] w-[360px] rounded-full liquid-orb-teal" />
             <div className="absolute bottom-[-24%] right-[8%] h-[340px] w-[340px] rounded-full liquid-orb-coral" />
           </div>
           <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <Link
-              to="/leaderboard"
+              to="/leaderboard?view=committees"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5EEAD4] hover:text-white mb-6"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -173,8 +173,6 @@ export function AreaProfilePage() {
 
                 <div className="border-t border-[#0E2436]/10 pt-5 space-y-2 text-xs text-[#4B6478]">
                   <p className="flex items-center gap-2"><MapPin className="h-3.5 w-3.5 text-[#0D9488]" aria-hidden="true" />{area.headquarters || 'District Sector Office'}</p>
-                  <p className="flex items-center gap-2"><Mail className="h-3.5 w-3.5 text-[#0D9488]" aria-hidden="true" />{area.coordinatorEmail}</p>
-                  {area.coordinatorPhone && <p className="flex items-center gap-2"><Phone className="h-3.5 w-3.5 text-[#0D9488]" aria-hidden="true" />{area.coordinatorPhone}</p>}
                 </div>
               </GlassCard>
 
@@ -209,7 +207,6 @@ export function AreaProfilePage() {
                     <div key={`${m.name}-${m.role}-${idx}`} className="rounded-xl border border-white/80 bg-white/55 px-4 py-3 border-l-2 border-l-[#0D9488]">
                       <p className="text-sm font-bold text-[#0E2436]">{m.name}</p>
                       <p className="text-xs text-[#4B6478]">{m.role}</p>
-                      {m.phone && <p className="mt-1 text-[11px] text-[#4B6478] tabular-nums">{m.phone}</p>}
                     </div>
                   ))}
                 </div>

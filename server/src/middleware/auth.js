@@ -32,13 +32,14 @@ async function sessionUser(token) {
   const user = await User.findById(decoded.sub).select('-passwordHash -resetTokenHash -resetTokenExpires');
   if (!user?.isActive || (decoded.sessionVersion || 0) !== (user.sessionVersion || 0)) return null;
   if (user.role !== decoded.role || String(user.areaId || '') !== String(decoded.areaId || '')) return null;
-  if (user.role !== 'admin' && (!user.areaId || !await Area.exists({ _id: user.areaId, isActive: true }))) {
+  if (user.requiresArea && (!user.areaId || !await Area.exists({ _id: user.areaId, isActive: true }))) {
     return null;
   }
   return user;
 }
 
-export async function authenticate(req, res, next) {
+// Only /me and /profile may accept a session before onboarding is complete.
+export async function authenticateSession(req, res, next) {
   try {
     const token = extractToken(req);
     if (!token) {
@@ -55,12 +56,24 @@ export async function authenticate(req, res, next) {
   }
 }
 
+export function authenticate(req, res, next) {
+  return authenticateSession(req, res, () => {
+    if (req.user.needsProfile) {
+      return res.status(403).json({
+        error: 'Complete your name and phone number in My profile before continuing.',
+        code: 'PROFILE_INCOMPLETE',
+      });
+    }
+    next();
+  });
+}
+
 export async function optionalAuth(req, _res, next) {
   try {
     const token = extractToken(req);
     if (token) {
       const user = await sessionUser(token);
-      if (user) req.user = user;
+      if (user && !user.needsProfile) req.user = user;
     }
   } catch {
     // Public routes proceed unauthenticated

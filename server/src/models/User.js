@@ -1,4 +1,17 @@
 import mongoose from 'mongoose';
+import { z } from 'zod';
+
+// Reuse these rules when checking legacy accounts as well as accepting edits.
+export const profileSchema = z.object({
+  name: z.string({ error: 'Enter your full name.' }).trim().min(2, 'Enter your full name.').max(120)
+    .regex(/\p{L}/u, 'Enter a name containing letters.'),
+  phone: z.string({ error: 'Enter your phone number.' }).trim().max(30)
+    .refine((phone) => {
+      const digits = phone.replace(/\D/g, '');
+      return /^\+?[\d ().-]+$/.test(phone) && digits.length >= 7 && digits.length <= 15 && /[1-9]/.test(digits);
+    }, 'Enter a phone number with 7 to 15 digits.'),
+  designation: z.string().trim().max(120).optional(),
+});
 
 const userSchema = new mongoose.Schema(
   {
@@ -26,6 +39,14 @@ userSchema.pre('save', function invalidateChangedAccess() {
   this.resetTokenExpires = null;
 });
 
+userSchema.virtual('needsProfile').get(function needsProfile() {
+  return this.role !== 'admin' && !profileSchema.safeParse(this).success;
+});
+
+userSchema.virtual('requiresArea').get(function requiresArea() {
+  return this.role === 'area' || (this.role === 'member' && Boolean(this.areaId));
+});
+
 userSchema.methods.toSafeJSON = function toSafeJSON() {
   return {
     id: this._id,
@@ -35,6 +56,7 @@ userSchema.methods.toSafeJSON = function toSafeJSON() {
     areaId: this.areaId,
     phone: this.phone,
     designation: this.designation,
+    needsProfile: this.needsProfile,
     isActive: this.isActive,
     lastLoginAt: this.lastLoginAt,
     createdAt: this.createdAt,

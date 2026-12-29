@@ -10,9 +10,10 @@ import { receiveReportEvidence } from '../middleware/upload.js';
 import { env } from '../config/env.js';
 import { buildEvidenceRecords } from '../services/storageService.js';
 import { NOT_ADMIN_LEDGER_FILTER, getMonthKey, getQuarterFromMonth } from '../config/constants.js';
-import { computeLeaderboard, createActivityReport, getEvalConfig } from '../services/scoringService.js';
-import { notify, notificationFeed, mountNotificationRoutes } from '../services/notificationService.js';
+import { computeLeaderboard, createActivityReport, getEvalConfig, memberRankings, publicRanks } from '../services/scoringService.js';
+import { notify, mountNotificationRoutes } from '../services/notificationService.js';
 import { logAudit } from '../services/auditService.js';
+import { visibleReports, ownReports } from '../services/reportAccess.js';
 
 const router = Router();
 router.use(authenticate, requireRole('area', 'member', 'admin'));
@@ -38,73 +39,29 @@ const reportSchema = z.object({
 router.get(
   '/dashboard',
   asyncHandler(async (req, res) => {
-    const areaId = resolveAreaId(req);
-    if (!areaId) {
-      return res.status(400).json({ error: 'No Area Committee is assigned to this account.' });
+    const user = req.user;
+    const filter = { ...await visibleReports(user), ...NOT_ADMIN_LEDGER_FILTER };
+    const [area, config, overall, countsByStatus, recentReports, announcements] = await Promise.all([
+      user.areaId ? Area.findById(user.areaId).select('name nameMl slug code logoUrl annualTargets').lean() : null,
+      getEvalConfig(),
+      memberRankings(),
+      ActivityReport.aggregate([{ $match: filter }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
+      ActivityReport.find(filter)
+        .select('title titleMl uniqueId eventDate status totalAwardedScore evidence.mediaType evidence.url')
+        .sort({ submittedAt: -1 }).limit(6).lean(),
+      Announcement.find({ published: true }).sort({ pinned: -1, createdAt: -1 }).limit(4).lean(),
+    ]);
+    const counts = { total: 0, submitted: 0, revision_requested: 0, approved: 0, rejected: 0 };
+    for (const row of countsByStatus) {
+      counts[row._id] = row.count;
+      counts.total += row.count;
     }
-
-    const [area, config, monthlyData, overallData, reports, scores, announcements, alerts] =
-      await Promise.all([
-        Area.findById(areaId).lean(),
-        getEvalConfig(),
-        computeLeaderboard({ period: 'monthly' }),
-        computeLeaderboard({ period: 'overall' }),
-        ActivityReport.find({ areaId, ...NOT_ADMIN_LEDGER_FILTER }).sort({ submittedAt: -1 }).lean(),
-        ScoreEntry.find({ areaId }).populate('reportId', 'uniqueId title').sort({ createdAt: -1 }).lean(),
-        Announcement.find({ published: true }).sort({ pinned: -1, createdAt: -1 }).limit(4).lean(),
-        notificationFeed(req.user, 20),
-      ]);
-
-    if (!area) {
-      return res.status(404).json({ error: 'The assigned Area Committee no longer exists. Contact District Admin.' });
-    }
-
-    const monthlyRow = monthlyData.leaderboard.find((r) => String(r.areaId) === String(areaId));
-    const overallRow = overallData.leaderboard.find((r) => String(r.areaId) === String(areaId));
-
-    const counts = {
-      total: reports.length,
-      submitted: reports.filter((r) => r.status === 'submitted').length,
-      revision_requested: reports.filter((r) => r.status === 'revision_requested').length,
-      approved: reports.filter((r) => r.status === 'approved').length,
-      rejected: reports.filter((r) => r.status === 'rejected').length,
-    };
-
-    const approvedParticipants = reports
-      .filter((r) => r.status === 'approved')
-      .reduce((sum, r) => sum + (r.participationCount || 0), 0);
-
-    // Monthly score history series
-    const monthTotals = new Map();
-    for (const s of scores) {
-      monthTotals.set(s.month, Number(((monthTotals.get(s.month) || 0) + s.pointsAwarded).toFixed(1)));
-    }
-    const scoreHistory = [...monthTotals.entries()]
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([month, score]) => ({ month, score }));
-
+    const me = overall.find(row => user._id.equals(row._id));
     res.json({
       area,
-      config: {
-        currentCycleMonth: config.currentCycleMonth,
-        submissionDeadlineDay: config.submissionDeadlineDay,
-        criteria: config.criteria,
-      },
-      summary: {
-        currentRank: monthlyRow?.rank ?? null,
-        totalAreas: monthlyData.leaderboard.length,
-        monthlyScore: monthlyRow?.score ?? 0,
-        previousScore: monthlyRow?.previousScore ?? 0,
-        delta: monthlyRow?.delta ?? 0,
-        overallScore: overallRow?.score ?? 0,
-        criteriaBreakdown: monthlyRow?.criteriaBreakdown || {},
-        approvedParticipants,
-        counts,
-      },
-      scoreHistory,
-      recentReports: reports.slice(0, 6),
-      announcements,
-      ...alerts,
+      config: { currentCycleMonth: config.currentCycleMonth, submissionDeadlineDay: config.submissionDeadlineDay },
+      summary: { counts, currentRank: me?.rank ?? null, overallScore: me?.score ?? 0, markedReports: me?.markedReports ?? 0 },
+      topMembers: publicRanks(overall.slice(0, 3)), recentReports, announcements,
     });
   })
 );
@@ -112,8 +69,7 @@ router.get(
 router.get(
   '/reports',
   asyncHandler(async (req, res) => {
-    const areaId = resolveAreaId(req);
-    const filter = { areaId, ...NOT_ADMIN_LEDGER_FILTER };
+    const filter = { ...await visibleReports(req.user), ...NOT_ADMIN_LEDGER_FILTER };
     if (req.query.status && req.query.status !== 'all') filter.status = req.query.status;
     if (req.query.category && req.query.category !== 'all') filter.categoryKey = req.query.category;
     if (req.query.month && req.query.month !== 'all') filter.month = req.query.month;
@@ -132,6 +88,7 @@ router.get(
     res.json({
       reports: reports.map((r) => ({
         ...r,
+        canEdit: req.user.role === 'admin' || req.user._id.equals(r.submittedBy),
         scores: scoresByReport.get(String(r._id)) || [],
       })),
     });
@@ -153,12 +110,9 @@ router.get(
 router.get(
   '/reports/:id',
   asyncHandler(async (req, res) => {
-    const report = await ActivityReport.findOne({ _id: req.params.id, ...NOT_ADMIN_LEDGER_FILTER })
+    const report = await ActivityReport.findOne({ _id: req.params.id, ...await visibleReports(req.user), ...NOT_ADMIN_LEDGER_FILTER })
       .select('-voters').populate('areaId', 'name nameMl code slug').lean();
     if (!report) return res.status(404).json({ error: 'Activity report not found.' });
-    if ((req.user.role === 'area' || req.user.role === 'member') && String(report.areaId?._id || report.areaId) !== String(req.user.areaId)) {
-      return res.status(403).json({ error: 'You can only view reports from your own Area Committee.' });
-    }
     const scores = await ScoreEntry.find({ reportId: report._id }).lean();
     res.json({ report, scores });
   })
@@ -169,7 +123,7 @@ router.post(
   receiveReportEvidence,
   asyncHandler(async (req, res) => {
     const areaId = resolveAreaId(req);
-    if (!areaId) {
+    if (!areaId && req.user.role !== 'member') {
       return res.status(400).json({ error: 'Area Committee ID is required.' });
     }
 
@@ -192,14 +146,15 @@ router.post(
     const year = Number(month.split('-')[0]);
     const quarter = getQuarterFromMonth(month);
     const evidence = buildEvidenceRecords(req.files || [], req.body.captions || []);
-    const area = await Area.findOne({ _id: areaId, isActive: true }).select('name code');
-    if (!area) {
+    const area = areaId ? await Area.findOne({ _id: areaId, isActive: true }).select('name code') : null;
+    if (areaId && !area) {
       return res.status(403).json({ error: 'Your committee is unavailable. Please contact the administrator.' });
     }
 
     const report = await createActivityReport({
       areaId,
       submittedBy: req.user._id,
+      submittedByAdmin: req.user.role === 'admin',
       title: parsed.data.title,
       titleMl: parsed.data.titleMl,
       categoryKey: safeCategoryKey,
@@ -210,7 +165,7 @@ router.post(
       description: parsed.data.description,
       impactSummary: parsed.data.impactSummary,
       participationCount: parsed.data.participationCount || 0,
-      organizers: parsed.data.organizers || area?.name || 'Committee',
+      organizers: parsed.data.organizers || area?.name || req.user.name,
       venue: parsed.data.venue || '—',
       evidence,
       submittedAt: new Date(),
@@ -222,7 +177,7 @@ router.post(
       recipientRole: 'admin',
       areaId,
       type: 'submitted',
-      title: `New report submitted by ${area?.name || 'Area'}`,
+      title: `New report submitted by ${area?.name || req.user.name}`,
       message: `${uniqueId} — ${report.title} (${report.participationCount} participants) is ready for review.`,
       link: `/admin/evaluations?report=${report._id}`,
     });
@@ -232,7 +187,7 @@ router.post(
       action: 'REPORT_SUBMITTED',
       entityType: 'ActivityReport',
       entityId: report._id,
-      summary: `Submitted ${uniqueId}: "${report.title}" for ${area?.name || 'Area'} (${evidence.length} files).`,
+      summary: `Submitted ${uniqueId}: "${report.title}" for ${area?.name || req.user.name} (${evidence.length} files).`,
       ip: req.ip,
     });
 
@@ -244,13 +199,10 @@ router.put(
   '/reports/:id',
   receiveReportEvidence,
   asyncHandler(async (req, res) => {
-    const report = await ActivityReport.findOne({ _id: req.params.id, ...NOT_ADMIN_LEDGER_FILTER }).select('-voters');
+    const scope = req.user.role === 'admin' ? {} : ownReports(req.user);
+    const report = await ActivityReport.findOne({ _id: req.params.id, ...scope, ...NOT_ADMIN_LEDGER_FILTER }).select('-voters');
     if (!report) {
       return res.status(404).json({ error: 'Activity report not found.' });
-    }
-
-    if ((req.user.role === 'area' || req.user.role === 'member') && String(report.areaId) !== String(req.user.areaId)) {
-      return res.status(403).json({ error: 'You can only edit reports from your own Area Committee.' });
     }
 
     if (!['submitted', 'revision_requested'].includes(report.status)) {
@@ -259,7 +211,7 @@ router.put(
       });
     }
 
-    if (!await Area.exists({ _id: report.areaId, isActive: true })) {
+    if (report.areaId && !await Area.exists({ _id: report.areaId, isActive: true })) {
       return res.status(403).json({ error: 'Your committee is unavailable. Please contact the administrator.' });
     }
 
@@ -379,25 +331,23 @@ router.put(
 router.get(
   '/scores',
   asyncHandler(async (req, res) => {
-    const areaId = resolveAreaId(req);
-    const config = await getEvalConfig();
-    const filter = { areaId, ...NOT_ADMIN_LEDGER_FILTER };
-    if (req.query.month) filter.month = req.query.month;
-
-    const entries = await ScoreEntry.find(filter)
+    const { user } = req;
+    const committee = req.query.scope === 'committee' && Boolean(user.areaId);
+    const month = req.query.month || undefined;
+    const filter = committee ? { areaId: user.areaId } : { ...ownReports(user), ...NOT_ADMIN_LEDGER_FILTER };
+    if (month) filter.month = month;
+    const [reportIds, rows] = await Promise.all([
+      ActivityReport.distinct('_id', { ...filter, status: 'approved' }),
+      committee
+        ? computeLeaderboard({ period: month ? 'monthly' : 'overall', month }).then(result => result.leaderboard)
+        : memberRankings({ month }),
+    ]);
+    const entries = await ScoreEntry.find({ reportId: { $in: reportIds } })
+      .select('reportId pointsAwarded criterionKey updatedAt' + (committee ? '' : ' comment'))
       .populate('reportId', 'uniqueId title eventDate status')
-      .sort({ createdAt: -1 })
-      .lean();
-
-    const monthlyData = await computeLeaderboard({ period: 'monthly', month: req.query.month || config.currentCycleMonth });
-    const areaSummary = monthlyData.leaderboard.find((r) => String(r.areaId) === String(areaId));
-
-    res.json({
-      month: monthlyData.activeMonth,
-      criteria: config.criteria,
-      areaSummary,
-      entries,
-    });
+      .sort({ updatedAt: -1 }).lean();
+    const me = rows.find(row => committee ? user.areaId.equals(row.areaId) : user._id.equals(row._id));
+    res.json({ rank: me?.rank ?? null, entries });
   })
 );
 

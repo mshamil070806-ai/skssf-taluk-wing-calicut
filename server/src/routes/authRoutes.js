@@ -2,38 +2,38 @@ import crypto from 'crypto';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { User } from '../models/User.js';
+import { User, profileSchema } from '../models/User.js';
 import { Area } from '../models/Area.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
-import { authenticate, optionalAuth, signToken } from '../middleware/auth.js';
+import { authenticate, authenticateSession, optionalAuth, signToken } from '../middleware/auth.js';
 import { env } from '../config/env.js';
+import { PRIMARY_ADMIN_EMAIL } from '../config/constants.js';
 import { logAudit } from '../services/auditService.js';
 import { notify } from '../services/notificationService.js';
 
 const router = Router();
 
-const registerSchema = z.object({
-  name: z.string().trim().min(2, 'Enter your full name.').max(120),
-  email: z.string().email('Enter a valid email address.'),
+const emailSchema = z.string().trim().toLowerCase().email('Enter a valid email address.');
+const registerSchema = profileSchema.extend({
+  email: emailSchema,
   password: z.string().min(6, 'Password must be at least 6 characters.'),
-  phone: z.string().trim().max(30).optional().default(''),
-  role: z.literal('area').optional(),
+  role: z.enum(['area', 'member']).optional(),
   areaId: z.string().optional().nullable(),
-  createCommittee: z.boolean().optional().default(true),
+  createCommittee: z.boolean().optional(),
   newCommitteeName: z.string().trim().max(120).optional().default(''),
   newCommitteeNameMl: z.string().trim().max(160).optional().default(''),
   newCommitteeCode: z.string().trim().max(10).optional().default(''),
   newCommitteeType: z.string().trim().max(80).optional().default('Area Committee'),
-  designation: z.string().trim().max(120).optional().default(''),
 });
+const editProfileSchema = profileSchema.strict();
 
 const loginSchema = z.object({
-  email: z.string().email('Enter a valid email address.'),
+  email: emailSchema,
   password: z.string().min(4, 'Password is required.'),
 });
 
 const forgotSchema = z.object({
-  email: z.string().email('Enter a valid email address.'),
+  email: emailSchema,
 });
 
 const resetSchema = z.object({
@@ -46,6 +46,29 @@ const changePasswordSchema = z.object({
   newPassword: z.string().min(6, 'New password must be at least 6 characters.'),
 });
 
+const areaFields = 'name nameMl slug code tagline logoColor logoAccent logoUrl coordinatorName annualTargets';
+
+async function sessionDetails(user) {
+  const area = user.areaId
+    ? await Area.findOne({ _id: user.areaId, isActive: true }).select(areaFields).lean()
+    : null;
+  if (user.requiresArea && !area) {
+    throw Object.assign(new Error('Your committee is unavailable. Contact the admin for help.'), { status: 403 });
+  }
+  return { ...user.toSafeJSON(), area };
+}
+
+function startSession(res, user) {
+  const token = signToken(user);
+  res.cookie('ac_token', token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: env.isProd,
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  });
+  return token;
+}
+
 router.post(
   '/register',
   asyncHandler(async (req, res) => {
@@ -54,62 +77,56 @@ router.post(
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
 
-    // Existing committees can only gain additional accounts through the admin.
-    if (!parsed.data.createCommittee || parsed.data.areaId) {
+    const { email, role, createCommittee, areaId, name, phone, designation } = parsed.data;
+    // Only the administrator can grant access to an existing committee.
+    if (areaId || (role === 'area' && createCommittee === false)) {
       return res.status(403).json({ error: 'Ask the admin to add you to an existing committee.' });
     }
-    const email = parsed.data.email.toLowerCase().trim();
-    const existing = await User.findOne({ email });
-    if (existing) {
+    if (role === 'member' && createCommittee) {
+      return res.status(400).json({ error: 'Choose a personal account or a committee account.' });
+    }
+    if (email === PRIMARY_ADMIN_EMAIL || await User.exists({ email })) {
       return res.status(409).json({ error: 'An account with this email already exists. Please sign in instead.' });
     }
 
-    if (parsed.data.newCommitteeName.length < 2) {
+    const isCommittee = createCommittee ?? (role === 'area' || (!role && Boolean(parsed.data.newCommitteeName)));
+    if (isCommittee && parsed.data.newCommitteeName.length < 2) {
       return res.status(400).json({ error: 'Enter your committee name.' });
     }
     const passwordHash = await bcrypt.hash(parsed.data.password, 10);
-    const area = await Area.createCommittee({
+    const area = isCommittee ? await Area.createCommittee({
       name: parsed.data.newCommitteeName,
       nameMl: parsed.data.newCommitteeNameMl,
       code: parsed.data.newCommitteeCode,
       committeeType: parsed.data.newCommitteeType || 'Area Committee',
-      coordinatorName: parsed.data.name,
+      coordinatorName: name,
       coordinatorEmail: email,
-      coordinatorPhone: parsed.data.phone,
-      members: [{ name: parsed.data.name, role: 'Coordinator', phone: parsed.data.phone }],
-    });
+      members: [{ name, role: 'Coordinator' }],
+    }) : null;
     let user;
     try {
       user = await User.create({
-        name: parsed.data.name,
+        name,
         email,
         passwordHash,
-        role: 'area',
-        areaId: area._id,
-        phone: parsed.data.phone,
-        designation: parsed.data.designation || 'Committee Coordinator',
+        role: area ? 'area' : 'member',
+        areaId: area?._id ?? null,
+        phone,
+        designation: designation || (area ? 'Committee Coordinator' : ''),
         isActive: true,
         lastLoginAt: new Date(),
       });
     } catch (err) {
-      await Area.findByIdAndDelete(area._id);
+      if (area) await Area.findByIdAndDelete(area._id);
       throw err;
     }
 
-    const token = signToken(user);
-    res.cookie('ac_token', token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: env.isProd,
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
-
     await notify({
       recipientRole: 'admin',
-      areaId: area._id,
+      areaId: area?._id ?? null,
       type: 'announcement',
-      title: `New committee registered — ${area.name}`,
-      message: `${user.name} (${user.email}) registered as coordinator.`,
+      title: area ? `New committee registered — ${area.name}` : 'New member registered',
+      message: `${name} (${email}) ${area ? 'registered as coordinator.' : 'created a personal account.'}`,
       link: `/admin/users?user=${user._id}`,
     });
 
@@ -118,14 +135,12 @@ router.post(
       action: 'USER_REGISTERED',
       entityType: 'User',
       entityId: user._id,
-      summary: `${user.name} registered as coordinator for ${area.name}.`,
+      summary: area ? `${name} registered as coordinator for ${area.name}.` : `${name} created a personal account.`,
       ip: req.ip,
     });
 
-    res.status(201).json({
-      token,
-      user: { ...user.toSafeJSON(), area },
-    });
+    const details = await sessionDetails(user);
+    res.status(201).json({ token: startSession(res, user), user: details });
   })
 );
 
@@ -137,8 +152,7 @@ router.post(
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
 
-    const email = parsed.data.email.toLowerCase().trim();
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: parsed.data.email });
     if (!user || !user.isActive) {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
@@ -148,22 +162,9 @@ router.post(
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
-    const area = user.areaId
-      ? await Area.findOne({ _id: user.areaId, isActive: true }).select('name nameMl slug code logoUrl logoColor logoAccent')
-      : null;
-    if (user.role !== 'admin' && !area) {
-      return res.status(403).json({ error: 'No active committee is assigned to this account. Contact the admin for help.' });
-    }
     user.lastLoginAt = new Date();
+    const details = await sessionDetails(user);
     await user.save();
-    const token = signToken(user);
-
-    res.cookie('ac_token', token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: env.isProd,
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
 
     await logAudit({
       actor: user,
@@ -174,10 +175,7 @@ router.post(
       ip: req.ip,
     });
 
-    res.json({
-      token,
-      user: { ...user.toSafeJSON(), area },
-    });
+    res.json({ token: startSession(res, user), user: details });
   })
 );
 
@@ -206,14 +204,37 @@ router.post(
 
 router.get(
   '/me',
-  authenticate,
+  authenticateSession,
   asyncHandler(async (req, res) => {
-    const area = req.user.areaId
-      ? await Area.findById(req.user.areaId).select('name nameMl slug code tagline logoColor logoAccent logoUrl coordinatorName annualTargets members')
-      : null;
-    res.json({
-      user: { ...req.user.toSafeJSON(), area },
+    res.json({ user: await sessionDetails(req.user) });
+  })
+);
+
+router.patch(
+  '/profile',
+  authenticateSession,
+  asyncHandler(async (req, res) => {
+    const user = req.user;
+    const parsed = editProfileSchema.safeParse({
+      name: user.name,
+      phone: user.phone,
+      designation: user.designation,
+      ...req.body,
     });
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0].message });
+    }
+    user.set(parsed.data);
+    await user.save();
+    await logAudit({
+      actor: user,
+      action: 'PROFILE_UPDATED',
+      entityType: 'User',
+      entityId: user._id,
+      summary: `${user.name} updated their profile.`,
+      ip: req.ip,
+    });
+    res.json({ user: await sessionDetails(user) });
   })
 );
 
@@ -225,7 +246,7 @@ router.post(
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
 
-    const email = parsed.data.email.toLowerCase().trim();
+    const { email } = parsed.data;
     const user = await User.findOne({ email, isActive: true });
 
     // There is no mail delivery service configured. Route requests to an
@@ -248,7 +269,7 @@ router.post(
     }
 
     res.json({
-      message: 'If this is an active account, the Taluk Admin has received your request. Contact them to verify your identity and arrange a new password.',
+      message: 'If this account is active, the Twalaba Wing administrator has received your request. Contact them to verify your identity and arrange a new password.',
     });
   })
 );

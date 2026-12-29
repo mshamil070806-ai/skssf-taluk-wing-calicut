@@ -1,53 +1,65 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Edit3, FilePlus2, FileText } from 'lucide-react';
 import { AreaShell } from './AreaShell';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Modal } from '../../components/ui/Modal';
-import { apiRequest } from '../../lib/api';
-import { formatDate, formatDateTime, formatNumber } from '../../lib/format';
-import { useToast } from '../../context/ToastContext';
+import { useLiveData } from '../../lib/useLiveData';
+import { formatDate, formatDateTime, formatMarks, formatNumber } from '../../lib/format';
+import { useLang } from '../../context/LangContext';
 
 export function AreaReportsPage() {
-  const { toast } = useToast();
-  const [reports, setReports] = useState([]);
-  const [status, setStatus] = useState('all');
-  const [selected, setSelected] = useState(null);
-
-  useEffect(() => {
-    const qs = status !== 'all' ? `?status=${status}` : '';
-    apiRequest(`/api/area/reports${qs}`)
-      .then((res) => setReports(res.reports || []))
-      .catch((err) => toast(err.message, 'error'));
-  }, [status, toast]);
+  const [params, setParams] = useSearchParams();
+  const ml = useLang().lang === 'ml';
+  const status = params.get('status') || 'all';
+  const reportId = params.get('report');
+  const { data, error, refresh } = useLiveData('/api/area/reports', 15000);
+  const reports = (data?.reports || []).filter(report => status === 'all' || report.status === status);
+  const selected = data?.reports.find(report => report._id === reportId);
+  const setSelected = report => {
+    const next = new URLSearchParams(params);
+    if (report) next.set('report', report._id);
+    else next.delete('report');
+    setParams(next, { replace: true });
+  };
+  const noRows = !data ? (error ? '' : ml ? 'ലോഡ് ചെയ്യുന്നു…' : 'Loading reports…')
+    : status !== 'all' ? (ml ? 'ഈ വിഭാഗത്തിൽ റിപ്പോർട്ടില്ല.' : 'No reports match this status.')
+    : (ml ? 'ഇതുവരെ റിപ്പോർട്ടുകൾ നൽകിയിട്ടില്ല.' : 'Your submitted reports will appear here.');
+  const editable = report => report.canEdit && ['submitted', 'revision_requested'].includes(report.status);
+  const marks = report => report.scores.length ? formatMarks(report.totalAwardedScore) : '—';
 
   return (
     <AreaShell
-      title="My activity reports"
-      subtitle="Pending and revision-requested reports remain editable until approved or rejected"
+      title={ml ? 'എന്റെ റിപ്പോർട്ടുകൾ' : 'My reports'}
+      subtitle={ml ? 'റിപ്പോർട്ട് തുറന്ന് അഡ്മിന്റെ മറുപടി കാണാം.' : 'Open a report to view feedback or make changes.'}
       headerActions={
         <Link
           to="/area/submit"
           className="btn-civic inline-flex items-center gap-2 rounded-lg bg-[#0E2436] px-4 py-2 text-xs font-bold text-white hover:bg-[#134054]"
         >
           <FilePlus2 className="h-4 w-4 text-[#5EEAD4]" aria-hidden="true" />
-          New Report
+          {ml ? 'പുതിയ റിപ്പോർട്ട്' : 'New report'}
         </Link>
       }
     >
       <div className="space-y-5">
+        {error && <div role="alert" className="refresh-error">{error}<button onClick={refresh}>Retry</button></div>}
+        {reportId && data && !selected && <div className="refresh-error" role="alert">
+          {ml ? 'റിപ്പോർട്ട് കണ്ടെത്തിയില്ല.' : 'This report is unavailable.'}
+          <button onClick={() => setSelected(null)}>{ml ? 'അടയ്ക്കുക' : 'Dismiss'}</button>
+        </div>}
         <div className="flex flex-wrap gap-2">
           {[
-            ['all', 'All'],
-            ['submitted', 'Pending Review'],
-            ['revision_requested', 'Revision Needed'],
-            ['approved', 'Approved'],
-            ['rejected', 'Rejected'],
+            ['all', ml ? 'എല്ലാം' : 'All'],
+            ['submitted', ml ? 'പരിശോധനയിൽ' : 'Pending review'],
+            ['revision_requested', ml ? 'തിരുത്തണം' : 'Revision needed'],
+            ['approved', ml ? 'അംഗീകരിച്ചു' : 'Approved'],
+            ['rejected', ml ? 'നിരസിച്ചു' : 'Rejected'],
           ].map(([key, label]) => (
             <button
               key={key}
               type="button"
-              onClick={() => setStatus(key)}
+              aria-pressed={status === key}
+              onClick={() => setParams(key === 'all' ? {} : { status: key })}
               className={`rounded-full px-3.5 py-1.5 text-xs font-semibold border transition-colors ${
                 status === key
                   ? 'bg-[#0E2436] text-white border-[#0E2436]'
@@ -62,7 +74,7 @@ export function AreaReportsPage() {
         {/* Mobile Report Cards */}
         <div className="space-y-3 md:hidden">
           {reports.map((rep) => {
-            const canEdit = ['submitted', 'revision_requested'].includes(rep.status);
+            const canEdit = editable(rep);
             return (
               <div key={rep._id} className="liquid-glass-strong specular-edge rounded-2xl p-4 space-y-3">
                 <div className="flex items-start justify-between gap-2">
@@ -73,7 +85,7 @@ export function AreaReportsPage() {
                     <button
                       type="button"
                       onClick={() => setSelected(rep)}
-                      className="text-left text-sm font-bold text-[#0E2436] mt-0.5"
+                      className="text-left wrap-anywhere text-sm font-bold text-[#0E2436] mt-0.5"
                     >
                       {rep.title}
                     </button>
@@ -82,7 +94,7 @@ export function AreaReportsPage() {
                 </div>
                 <div className="flex items-center justify-between text-xs text-[#4B6478] pt-2 border-t border-[#CFE3E0]">
                   <span className="tabular-nums">
-                    {formatDate(rep.eventDate)} · {formatNumber(rep.totalAwardedScore, 1)} pts
+                    {formatDate(rep.eventDate)} {rep.scores.length > 0 && ' · ' + marks(rep) + ' pts'}
                   </span>
                   {canEdit ? (
                     <Link
@@ -106,7 +118,7 @@ export function AreaReportsPage() {
           })}
           {!reports.length && (
             <div className="liquid-glass-strong specular-edge rounded-2xl p-8 text-center text-sm text-[#4B6478]">
-              No reports match this status filter.
+              {noRows}
             </div>
           )}
         </div>
@@ -126,7 +138,7 @@ export function AreaReportsPage() {
               </thead>
               <tbody className="divide-y divide-[#CFE3E0]">
                 {reports.map((rep) => {
-                  const canEdit = ['submitted', 'revision_requested'].includes(rep.status);
+                  const canEdit = editable(rep);
                   return (
                     <tr key={rep._id} className="hover:bg-white/60 transition-colors">
                       <td className="py-4 pl-5 pr-3">
@@ -136,7 +148,7 @@ export function AreaReportsPage() {
                         <button
                           type="button"
                           onClick={() => setSelected(rep)}
-                          className="text-left font-bold text-[#0E2436] hover:text-[#0F766E]"
+                          className="text-left wrap-anywhere font-bold text-[#0E2436] hover:text-[#0F766E]"
                         >
                           {rep.title}
                         </button>
@@ -151,7 +163,7 @@ export function AreaReportsPage() {
                         <StatusBadge status={rep.status} />
                       </td>
                       <td className="py-4 px-3 text-right font-bold tabular-nums text-[#0E2436]">
-                        {formatNumber(rep.totalAwardedScore, 1)}
+                        {marks(rep)}
                       </td>
                       <td className="py-4 pr-5 text-right whitespace-nowrap">
                         {canEdit ? (
@@ -177,7 +189,7 @@ export function AreaReportsPage() {
                 {!reports.length && (
                   <tr>
                     <td colSpan={6} className="py-12 text-center text-sm text-[#4B6478]">
-                      No reports match this status filter.
+                      {noRows}
                     </td>
                   </tr>
                 )}
@@ -194,12 +206,15 @@ export function AreaReportsPage() {
         subtitle={selected ? `${selected.uniqueId} · Submitted ${formatDateTime(selected.submittedAt)}` : ''}
       >
         {selected && (
-          <div className="space-y-4 text-sm">
-            <div className="flex items-center gap-3">
+          <div className="space-y-4 text-sm wrap-anywhere">
+            <div className="flex flex-wrap items-center gap-3">
               <StatusBadge status={selected.status} />
               <span className="text-xs font-bold text-[#0F766E] tabular-nums">
-                {formatNumber(selected.totalAwardedScore, 1)} points awarded
+                {selected.scores.length > 0 && marks(selected) + (ml ? ' മാർക്ക്' : ' marks')}
               </span>
+              {editable(selected) && <Link className="text-link ml-auto" to={'/area/reports/' + selected._id + '/edit'}>
+                <Edit3 size={15} /> {ml ? 'തിരുത്തുക' : 'Edit report'}
+              </Link>}
             </div>
 
             {selected.rejectionReason && (

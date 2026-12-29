@@ -12,7 +12,7 @@ const tabs = [
   ['notices', 'Announcements', Megaphone],
   ['inbox', 'Help inbox', Inbox],
   ['alerts', 'Notifications', Bell],
-  ['send', 'Send updates', Send],
+  ['send', 'Send notification', Send],
 ];
 const panel = 'liquid-glass-strong rounded-2xl p-5 sm:p-6 space-y-4 min-w-0 [overflow-wrap:anywhere]';
 const title = 'font-display text-xl font-bold text-[#0E2436]';
@@ -105,7 +105,7 @@ export function AdminAnnouncementsPage() {
   const status = params.get('status') || 'all';
   const page = Math.max(1, parseInt(params.get('page'), 10) || 1);
   const [items, setItems] = useState(null);
-  const [areas, setAreas] = useState([]);
+  const [recipients, setRecipients] = useState(null);
   const [inbox, setInbox] = useState({});
   const [inboxError, setInboxError] = useState('');
   const [refresh, setRefresh] = useState(0);
@@ -115,13 +115,24 @@ export function AdminAnnouncementsPage() {
 
   useEffect(() => {
     if (section !== 'notices' && section !== 'send') return;
-    const loadAreas = section === 'send';
     const controller = new AbortController();
-    apiRequest(loadAreas ? '/api/admin/areas' : '/api/admin/announcements', { signal: controller.signal })
-      .then((data) => loadAreas ? setAreas(data.areas) : setItems(data.announcements))
-      .catch((err) => { if (!controller.signal.aborted) toast(err.message, 'error'); });
+    if (section === 'send') setRecipients(null);
+    apiRequest(section === 'send' ? '/api/admin/users' : '/api/admin/announcements', { signal: controller.signal })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        if (section === 'notices') return setItems(data.announcements);
+        const areas = data.areas.filter((area) => area.isActive);
+        const users = data.users.filter((user) => user.role !== 'admin' && user.isActive &&
+          (user.areaId ? user.areaId.isActive : user.role === 'member'));
+        setRecipients({ areas, users: users.sort((a, b) => a.name.localeCompare(b.name)) });
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        if (section === 'send') setRecipients({ error: err.message });
+        else toast(err.message, 'error');
+      });
     return () => controller.abort();
-  }, [section, toast]);
+  }, [section, toast, refresh]);
 
   const query = section !== 'inbox' ? 'countOnly=1' : selected
     ? 'request=' + encodeURIComponent(selected) : new URLSearchParams({ status, page }).toString();
@@ -147,12 +158,18 @@ export function AdminAnnouncementsPage() {
   async function submit(event, action) {
     event.preventDefault();
     const form = event.currentTarget;
-    const data = Object.fromEntries(new FormData(form));
+    const { audience, ...data } = Object.fromEntries(new FormData(form));
+    if (action === 'notify') {
+      if (audience === 'all') data.recipientRole = 'all';
+      else if (audience?.startsWith('user-')) data.recipientId = audience.slice(5);
+      else if (audience?.startsWith('area-')) data.areaId = audience.slice(5);
+      else return toast('Choose who should receive this notification.', 'error');
+    }
     const actions = {
-      publish: ['announcements', { ...data, pinned: Boolean(data.pinned), deadlineDate: data.deadlineDate || null }, 'Announcement published and sent to all committees.'],
-      notify: ['notifications/send', { ...data, areaId: data.areaId === 'all' ? null : data.areaId }, data.areaId !== 'all' ? 'Notification sent.' : 'Notification sent to all committees.'],
-      report: ['reports/dispatch-summary', data, 'Performance summary sent to all committees.'],
-      deadline: ['notifications/deadline-reminder', {}, 'Deadline reminder sent to all committees.'],
+      publish: ['announcements', { ...data, pinned: Boolean(data.pinned), deadlineDate: data.deadlineDate || null }, 'Announcement published and sent to all users.'],
+      notify: ['notifications/send', data, 'Notification sent.'],
+      report: ['reports/dispatch-summary', data, 'Performance summary sent to all users.'],
+      deadline: ['notifications/deadline-reminder', {}, 'Deadline reminder sent to all users.'],
     };
     const [path, body, success] = actions[action];
     setBusy(action);
@@ -190,7 +207,7 @@ export function AdminAnnouncementsPage() {
   }
 
   return (
-    <AdminShell title="Announcements & inbox" subtitle="Publish notices, reply to committees and send updates.">
+    <AdminShell title="Announcements & inbox" subtitle="Publish notices, reply to users and send notifications.">
       <nav aria-label="Messages" className="mb-5 grid grid-cols-2 gap-1 rounded-2xl border border-[#0E2436]/10 bg-white p-1.5 sm:flex sm:w-fit sm:flex-wrap">
         {tabs.map(([key, text, Icon]) => (
           <button key={key} type="button" aria-current={section === key ? 'page' : undefined}
@@ -234,7 +251,7 @@ export function AdminAnnouncementsPage() {
               <input type="checkbox" name="pinned" className="size-4 accent-[#08765D]" /> Pin to the top of the homepage
             </label>
             <button type="submit" disabled={Boolean(busy)} className={primary}>
-              <Megaphone size={17} /> {busy === 'publish' ? 'Publishing…' : 'Publish & notify committees'}
+              <Megaphone size={17} /> {busy === 'publish' ? 'Publishing…' : 'Publish & notify all users'}
             </button>
           </form>
           <div className="min-w-0 space-y-4">
@@ -300,13 +317,29 @@ export function AdminAnnouncementsPage() {
         <div className="grid items-start gap-5 xl:grid-cols-2">
           <form onSubmit={(e) => submit(e, 'notify')} className={panel}>
             <h2 className={title}>Send a notification</h2>
+            <p className="text-sm text-[#4B6478]">Recipients will see your message on their dashboard and in Notifications. It stays off the public homepage.</p>
             <label className={label}>Recipient
-              <select name="areaId" className={field} required defaultValue="">
-                <option disabled value="">Choose recipients</option>
-                <option value="all">All committees</option>
-                {areas.map((area) => <option key={area._id} value={area._id}>{area.name} ({area.code})</option>)}
+              <select name="audience" className={field + ' text-ellipsis'} required defaultValue="">
+                <option disabled value="">Choose a user, committee or everyone</option>
+                <option value="all">All users</option>
+                {recipients?.users?.length > 0 && (
+                  <optgroup label="Individual users">
+                    {recipients.users.map((user) => <option key={user._id} value={'user-' + user._id}>{user.name} ({user.email})</option>)}
+                  </optgroup>
+                )}
+                {recipients?.areas?.length > 0 && (
+                  <optgroup label="Committees">
+                    {recipients.areas.map((area) => <option key={area._id} value={'area-' + area._id}>{area.name} ({area.code})</option>)}
+                  </optgroup>
+                )}
               </select>
             </label>
+            {!recipients && <p className="text-xs text-muted" role="status">Loading users and committees…</p>}
+            {recipients?.error && (
+              <p className="text-sm text-rose-800" role="alert">
+                {recipients.error} <button type="button" className="underline" onClick={reload}>Retry</button>
+              </p>
+            )}
             <label className={label}>Type
               <select name="type" className={field}>
                 <option value="announcement">General update</option>
@@ -321,12 +354,12 @@ export function AdminAnnouncementsPage() {
             <label className={label}>Message
               <textarea name="message" rows={4} required minLength={5} maxLength={2000} className={field} />
             </label>
-            <button type="submit" disabled={Boolean(busy)} className={primary}><Send size={16} />Send notification</button>
+            <button type="submit" disabled={Boolean(busy)} className={primary}><Send size={16} />{busy === 'notify' ? 'Sending…' : 'Send notification'}</button>
           </form>
           <div className="min-w-0 space-y-5">
             <form onSubmit={(e) => submit(e, 'report')} className={panel}>
               <h2 className={title}>Share a performance summary</h2>
-              <p className="text-sm text-[#4B6478]">All committees will receive a link to the scoreboard.</p>
+              <p className="text-sm text-[#4B6478]">All users will receive a link to the scoreboard.</p>
               <label className={label}>Period
                 <select name="period" className={field}>
                   <option value="monthly">Monthly</option>
@@ -341,7 +374,7 @@ export function AdminAnnouncementsPage() {
             </form>
             <form onSubmit={(e) => submit(e, 'deadline')} className={panel}>
               <h2 className={title}>Report deadline</h2>
-              <button type="submit" disabled={Boolean(busy)} className={secondary}><BellRing size={16} />Remind all committees</button>
+              <button type="submit" disabled={Boolean(busy)} className={secondary}><BellRing size={16} />Remind all users</button>
             </form>
           </div>
         </div>
@@ -349,7 +382,7 @@ export function AdminAnnouncementsPage() {
 
       <Modal open={Boolean(pendingDelete)} onClose={() => setPendingDelete(null)} title="Delete announcement?" widthClass="max-w-md">
         <p className="text-sm text-[#30495C] [overflow-wrap:anywhere]">
-          This removes <strong>{pendingDelete?.title}</strong> from the homepage and committee notifications.
+          This removes <strong>{pendingDelete?.title}</strong> from the homepage and all users’ notifications.
         </p>
         <div className="mt-6 flex justify-end gap-3">
           <button type="button" onClick={() => setPendingDelete(null)} className={secondary}>Cancel</button>

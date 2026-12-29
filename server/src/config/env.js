@@ -11,6 +11,7 @@ export const env = {
   port: Number(process.env.PORT || 5000),
   nodeEnv: process.env.NODE_ENV || 'development',
   isProd: process.env.NODE_ENV === 'production',
+  primaryAdminEmail: (process.env.PRIMARY_ADMIN_EMAIL || 'admin@areaconnect.org').trim().toLowerCase(),
   jwtSecret: process.env.JWT_SECRET || 'area-connect-dev-secret-change-in-production-2026',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
@@ -23,8 +24,6 @@ export const env = {
   mongoDataDir: path.resolve(__dirname, '../../.mongo-data'),
 };
 
-if (env.isProd && !process.env.JWT_SECRET) {
-  console.warn(
-    '[Security Warning] NODE_ENV=production is running with the default development JWT_SECRET. Set a strong random JWT_SECRET in .env before exposing publicly.'
-  );
+if (env.isProd && !process.env.JWT_SECRET?.trim()) {
+  throw new Error('Set JWT_SECRET before starting the production server.');
 }

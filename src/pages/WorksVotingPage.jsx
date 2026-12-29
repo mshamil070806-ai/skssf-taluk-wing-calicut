@@ -82,8 +82,8 @@ export function WorksVotingPage() {
   return (
     <div className="min-h-dvh flex flex-col liquid-ambient-light">
       <Navbar />
-      <main id="main-content" className="flex-1 pt-[104px] pb-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <main id="main-content" className="flex-1 pt-8 sm:pt-12 pb-20">
+        <div className="portal-wrap">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#0E2436]/10 pb-8">
             <div>
               <h1 className="font-display text-3xl sm:text-5xl font-semibold text-[#0E2436]">

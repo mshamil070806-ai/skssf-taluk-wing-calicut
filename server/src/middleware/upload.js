@@ -7,6 +7,7 @@ import { ActivityReport } from '../models/ActivityReport.js';
 import { Area } from '../models/Area.js';
 import { EvaluationConfig } from '../models/EvaluationConfig.js';
 import { optionalAuth } from './auth.js';
+import { visibleReports } from '../services/reportAccess.js';
 
 fs.mkdirSync(env.uploadsDir, { recursive: true });
 
@@ -137,6 +138,7 @@ export const receiveReportEvidence = [
 export async function guardReportEvidence(req, res, next) {
   const filename = req.path.slice(1);
   if (!/^[\w-]+\.[a-zA-Z0-9]+$/.test(filename)) return res.sendStatus(404);
+  res.set('Cache-Control', 'private, no-store');
   const report = await ActivityReport.findOne({ 'evidence.filename': filename }).select('areaId status').lean();
   if (!report) {
     const url = `/uploads/${filename}`;
@@ -144,13 +146,11 @@ export async function guardReportEvidence(req, res, next) {
         await EvaluationConfig.exists({ siteLogoUrl: url })) return next();
     return res.sendStatus(404);
   }
-  res.set('Cache-Control', 'private, no-store');
-  if (report.status === 'approved') return next();
-  return optionalAuth(req, res, () => {
-    if (req.user?.role === 'admin' ||
-        (req.user?.areaId && String(req.user.areaId) === String(report.areaId))) return next();
-    return res.sendStatus(404);
-  });
+  if (report.areaId && report.status === 'approved') return next();
+  await optionalAuth(req, res, () => {});
+  if (!req.user) return res.sendStatus(404);
+  if (await ActivityReport.exists({ _id: report._id, ...await visibleReports(req.user) })) return next();
+  return res.sendStatus(404);
 }
 
 export const uploadLogo = multer({

@@ -1,3 +1,5 @@
+import { env } from './env.js';
+
 export const DEFAULT_EVALUATION_CRITERIA = [
   {
     key: 'organizational_meetings',
@@ -59,7 +61,7 @@ export const DEFAULT_EVALUATION_CRITERIA = [
 
 export const REPORT_STATUSES = ['submitted', 'revision_requested', 'approved', 'rejected'];
 export const USER_ROLES = ['admin', 'area', 'member'];
-export const PRIMARY_ADMIN_EMAIL = (process.env.PRIMARY_ADMIN_EMAIL || 'admin@areaconnect.org').toLowerCase().trim();
+export const PRIMARY_ADMIN_EMAIL = env.primaryAdminEmail;
 export const NOT_ADMIN_LEDGER_FILTER = { uniqueId: { $not: /^AC-ADMIN-/ } };
 export const MONTH_KEY_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 

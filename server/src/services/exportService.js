@@ -20,9 +20,9 @@ export async function generateLeaderboardPDF({ period = 'monthly', month, quarte
     doc.rect(0, 96, doc.page.width, 4).fill('#0D9488');
 
     doc.fillColor('#5EEAD4').fontSize(9).font('Helvetica-Bold')
-      .text('SKSSF TALUK WING CALICUT  ·  RANK REPORT', 48, 28);
+      .text('SKSSF TWALABA WING CALICUT  ·  RANK REPORT', 48, 28);
     doc.fillColor('#FFFFFF').fontSize(21).font('Helvetica-Bold')
-      .text('SKSSF TALUK WING CALICUT', 48, 44);
+      .text('SKSSF TWALABA WING CALICUT', 48, 44);
     doc.fillColor('#CBD5E1').fontSize(10).font('Helvetica')
       .text(`Period: ${period.toUpperCase()} (${period === 'monthly' ? data.activeMonth : period === 'quarterly' ? data.activeQuarter : 'Total Marks'})  ·  Generated ${new Date().toISOString().slice(0, 10)}`, 48, 72);
 
@@ -104,7 +104,7 @@ export async function generateLeaderboardPDF({ period = 'monthly', month, quarte
 
     // Footer
     doc.fillColor('#4B6478').fontSize(8).font('Helvetica')
-      .text('SKSSF TALUK WING CALICUT · Official Rank Board & Marks Export', 48, doc.page.height - 46, {
+      .text('SKSSF TWALABA WING CALICUT · Official Rank Board & Marks Export', 48, doc.page.height - 46, {
         align: 'center',
         width: doc.page.width - 96,
       });
@@ -116,7 +116,7 @@ export async function generateLeaderboardPDF({ period = 'monthly', month, quarte
 export async function generateLeaderboardExcel({ period = 'monthly', month, quarter, year }) {
   const data = await computeLeaderboard({ period, month, quarter, year });
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'SKSSF TALUK WING CALICUT';
+  wb.creator = 'SKSSF TWALABA WING CALICUT';
   wb.created = new Date();
 
   // Sheet 1: Rankings

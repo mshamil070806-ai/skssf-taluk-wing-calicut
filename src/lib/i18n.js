@@ -1,7 +1,7 @@
 export const COPY = {
   en: {
-    brandSubtitle: 'Official Committee Portal & Live Rank Board',
-    districtTag: 'SKSSF TALUK WING CALICUT',
+    brandSubtitle: 'Official Member Portal & Live Rank Board',
+    districtTag: 'SKSSF TWALABA WING CALICUT',
     nav: {
       home: 'Home',
       leaderboard: 'Ranking',
@@ -14,7 +14,7 @@ export const COPY = {
       logout: 'Sign Out',
     },
     hero: {
-      eyebrow: 'SKSSF TALUK WING CALICUT',
+      eyebrow: 'SKSSF TWALABA WING CALICUT',
       title: 'Every committee. Live marks & transparent rankings.',
       subtitle:
         'Create your committee account, submit projects and reports with photos and videos, get approved and marked by Admin, and watch the live rank board update automatically.',
@@ -30,9 +30,9 @@ export const COPY = {
     },
     roles: {
       title: 'Two clear portals & public rank board',
-      adminTitle: 'Taluk Admin',
+      adminTitle: 'Twalaba Admin',
       adminDesc: 'Review submitted photos and videos, approve with marks (OK) or reject, manage committees, upload logos, and send announcements.',
-      areaTitle: 'Committee Portal',
+      areaTitle: 'Member Portal',
       areaDesc: 'Create your own committee account in one step, submit projects and reports with photos & videos, and track marks and rank.',
       publicTitle: 'Live Rank Board',
       publicDesc: 'View every committee ranked automatically by total marks, inspect approved works, and vote for impactful projects.',
@@ -54,7 +54,7 @@ export const COPY = {
   },
   ml: {
     brandSubtitle: 'കമ്മിറ്റി പോർട്ടലും തത്സമയ റാങ്ക് ബോർഡും',
-    districtTag: 'SKSSF താലൂക്ക് വിംഗ് കാലിക്കറ്റ്',
+    districtTag: 'SKSSF ത്വലബ വിംഗ് കാലിക്കറ്റ്',
     nav: {
       home: 'ഹോം',
       leaderboard: 'റാങ്കിംഗ്',
@@ -67,7 +67,7 @@ export const COPY = {
       logout: 'പുറത്തുകടക്കുക',
     },
     hero: {
-      eyebrow: 'SKSSF താലൂക്ക് വിംഗ് കാലിക്കറ്റ്',
+      eyebrow: 'SKSSF ത്വലബ വിംഗ് കാലിക്കറ്റ്',
       title: 'എല്ലാ കമ്മിറ്റികൾക്കും സുതാര്യമായ റാങ്കും മാർക്കും.',
       subtitle:
         'കമ്മിറ്റി അക്കൗണ്ട് തുടങ്ങി ഫോട്ടോകളും വീഡിയോകളും സഹിതം പ്രോജക്റ്റുകളും റിപ്പോർട്ടുകളും സമർപ്പിക്കാം. അഡ്മിൻ അപ്രൂവ് ചെയ്ത് മാർക്ക് നൽകുമ്പോൾ റാങ്ക് ബോർഡ് ഓട്ടോമാറ്റിക്കായി അപ്ഡേറ്റ് ആകും.',
@@ -83,9 +83,9 @@ export const COPY = {
     },
     roles: {
       title: 'പോർട്ടൽ സൗകര്യങ്ങൾ',
-      adminTitle: 'Taluk Admin',
+      adminTitle: 'Twalaba Admin',
       adminDesc: 'ഫോട്ടോകളും വീഡിയോകളും പരിശോധിച്ച് അപ്രൂവ് ചെയ്ത് മാർക്ക് നൽകുക (OK) അല്ലെങ്കിൽ റിജക്ട് ചെയ്യുക, അറിയിപ്പുകൾ അയക്കുക.',
-      areaTitle: 'Committee Portal',
+      areaTitle: 'Member Portal',
       areaDesc: 'നേരിട്ട് കമ്മിറ്റി അക്കൗണ്ട് ക്രിയേറ്റ് ചെയ്ത് പ്രോജക്റ്റുകളും ഫോട്ടോ/വീഡിയോ റിപ്പോർട്ടുകളും സമർപ്പിക്കാം.',
       publicTitle: 'Live Rank Board',
       publicDesc: 'ഏറ്റവും കൂടുതൽ മാർക്ക് ഉള്ള കമ്മിറ്റികളുടെ തത്സമയ റാങ്കിംഗും വർക്കുകൾക്ക് വോട്ട് ചെയ്യാനുള്ള സൗകര്യവും.',

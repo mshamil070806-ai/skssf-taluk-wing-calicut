@@ -1,3 +1,5 @@
+export const formatMarks = value => new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(value ?? 0);
+
 export function formatNumber(val, decimals = 0) {
   return new Intl.NumberFormat('en-IN', {
     minimumFractionDigits: decimals,

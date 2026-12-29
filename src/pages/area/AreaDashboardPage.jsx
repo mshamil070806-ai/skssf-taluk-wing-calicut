@@ -1,270 +1,121 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-} from 'recharts';
-import { FilePlus2, ArrowUpRight, Megaphone, Bell } from 'lucide-react';
+import { ArrowRight, Bell, ChevronRight, FilePlus2, FileText, Megaphone, Trophy, UserRound } from 'lucide-react';
 import { AreaShell } from './AreaShell';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { AreaCrest } from '../../components/ui/AreaCrest';
-import { apiRequest } from '../../lib/api';
-import { formatDate, formatMonthLabel, formatMonthShort, formatNumber } from '../../lib/format';
-import { useToast } from '../../context/ToastContext';
+import { UnreadNotice } from '../../components/ui/UnreadNotice';
+import { Podium } from '../../components/ui/TopRankings';
+import { useLiveData } from '../../lib/useLiveData';
+import { formatDate, formatMarks } from '../../lib/format';
+import { useAuth } from '../../context/AuthContext';
+import { useLang } from '../../context/LangContext';
+
+function DashboardPanel({ icon: Icon, title, to, action, children }) {
+  return (
+    <section className="home-panel member-panel">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5ece8] pb-3">
+        <h2 className="flex items-center gap-2">
+          <Icon size={20} className="shrink-0" aria-hidden="true" />{title}
+        </h2>
+        {to && <Link className="text-link" to={to}>{action} <ArrowRight size={15} aria-hidden="true" /></Link>}
+      </div>
+      {children}
+    </section>
+  );
+}
 
 export function AreaDashboardPage() {
-  const { toast } = useToast();
-  const [data, setData] = useState(null);
-
-  useEffect(() => {
-    apiRequest('/api/area/dashboard')
-      .then(setData)
-      .catch((err) => toast(err.message, 'error'));
-  }, [toast]);
-
-  const area = data?.area;
-  const s = data?.summary;
+  const { user } = useAuth();
+  const ml = useLang().lang === 'ml';
+  const { data, error, refresh } = useLiveData('/api/area/dashboard', 15000);
+  const stats = data?.summary;
+  const counts = stats?.counts;
 
   return (
-    <AreaShell
-      title={area?.name || 'Area Dashboard'}
-      subtitle={
-        data?.config?.currentCycleMonth
-          ? `Cycle: ${formatMonthLabel(data.config.currentCycleMonth)} · Submissions due by day ${data.config.submissionDeadlineDay}`
-          : 'Track reports, scores, and committee milestones'
-      }
-      unreadCount={data?.unreadCount || 0}
-      headerActions={
-        <Link
-          to="/area/submit"
-          className="btn-civic inline-flex items-center gap-2 rounded-lg bg-[#0E2436] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#134054]"
-        >
-          <FilePlus2 className="h-4 w-4 text-[#5EEAD4]" aria-hidden="true" />
-          Submit Activity Report
-        </Link>
-      }
-    >
-      {!data ? (
-        <div className="py-16 text-center text-sm text-[#4B6478]">Loading committee workspace…</div>
-      ) : (
-        <div className="space-y-6">
-          {/* Revision alert */}
-          {s.counts.revision_requested > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#FCD34D] bg-[#FEF3C7]/70 px-5 py-3.5 text-sm text-[#92400E]">
-              <span>
-                <strong>{s.counts.revision_requested}</strong> report
-                {s.counts.revision_requested > 1 ? 's require' : ' requires'} revision based on District Admin feedback.
-              </span>
-              <Link to="/area/reports" className="font-bold underline">
-                Review &amp; resubmit
+    <AreaShell title={ml ? 'എന്റെ ഡാഷ്ബോർഡ്' : 'My dashboard'} subtitle={user.area?.name}
+      headerActions={<Link to="/area/submit" className="portal-btn member-submit">
+        <FilePlus2 size={17} aria-hidden="true" />
+        <span className="max-[481px]:sr-only">{ml ? 'റിപ്പോർട്ട് നൽകുക' : 'Submit report'}</span>
+      </Link>}>
+      <div className="member-dashboard">
+        <UnreadNotice />
+        {error && <div role="alert" className="refresh-error">{error}
+          <button onClick={refresh}>{ml ? 'വീണ്ടും ശ്രമിക്കുക' : 'Retry'}</button>
+        </div>}
+        {!data && !error && <p role="status">{ml ? 'ലോഡ് ചെയ്യുന്നു…' : 'Loading your dashboard…'}</p>}
+        {data && <>
+          <section className="member-summary">
+            <div className="member-identity">
+              <h2 className="text-2xl font-display font-bold wrap-anywhere">{user.name}</h2>
+              <Link className="inline-flex items-center gap-1.5 text-sm hover:underline" to="/area/profile">
+                <UserRound size={15} className="shrink-0" aria-hidden="true" />{ml ? 'പ്രൊഫൈൽ തിരുത്തുക' : 'Edit profile'}
               </Link>
             </div>
+            <dl>
+              {[
+                [ml ? 'എന്റെ റാങ്ക്' : 'My rank', stats.currentRank ? '#' + stats.currentRank : '—'],
+                [ml ? 'ആകെ മാർക്ക്' : 'My marks', formatMarks(stats.overallScore)],
+                [ml ? 'അംഗീകരിച്ചത്' : 'Approved', counts.approved],
+                [ml ? 'പരിശോധനയിൽ' : 'Pending', counts.submitted],
+              ].map(([label, value]) => (
+                <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+              ))}
+            </dl>
+          </section>
+          {counts.revision_requested > 0 && (
+            <Link to="/area/reports?status=revision_requested" className="flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-5 py-3 text-sm text-amber-950">
+              <strong>{counts.revision_requested} {ml ? 'റിപ്പോർട്ടിൽ തിരുത്തൽ വേണം' : counts.revision_requested === 1 ? 'report needs changes' : 'reports need changes'}</strong>
+              <span className="font-semibold underline">{ml ? 'കാണുക' : 'Review changes'}</span>
+            </Link>
           )}
-
-          {/* KPI Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="liquid-glass specular-edge border-t-[3px] border-t-[#0D9488] rounded-2xl p-5">
-              <p className="text-xs font-semibold text-[#4B6478]">Current Rank</p>
-              <p className="mt-2 font-display text-3xl font-semibold text-[#0E2436] tabular-nums">
-                {s.currentRank ? `#${s.currentRank}` : 'Unranked'}{' '}
-                <span className="text-sm font-sans text-[#4B6478]">of {s.totalAreas}</span>
-              </p>
-            </div>
-            <div className="liquid-glass specular-edge border-t-[3px] border-t-[#0E2436] rounded-2xl p-5">
-              <p className="text-xs font-semibold text-[#4B6478]">Total Marks</p>
-              <p className="mt-2 font-display text-3xl font-semibold text-[#0E2436] tabular-nums">
-                {formatNumber(s.overallScore || s.monthlyScore, 1)} <span className="text-xs font-sans text-[#0F766E]">pts</span>
-              </p>
-            </div>
-            <div className="liquid-glass-strong specular-edge rounded-2xl p-5">
-              <p className="text-xs font-semibold text-[#4B6478]">Approved Reports</p>
-              <p className="mt-2 font-display text-3xl font-semibold text-[#0F766E] tabular-nums">
-                {s.counts.approved}
-              </p>
-              <p className="text-[11px] text-[#4B6478] tabular-nums">
-                {s.counts.submitted} pending · {s.counts.rejected} rejected
-              </p>
-            </div>
-            <div className="liquid-glass-strong specular-edge rounded-2xl p-5">
-              <p className="text-xs font-semibold text-[#4B6478]">Citizen Reach</p>
-              <p className="mt-2 font-display text-3xl font-semibold text-[#0E2436] tabular-nums">
-                {formatNumber(s.approvedParticipants)}
-              </p>
-              <p className="text-[11px] text-[#4B6478] tabular-nums">
-                Target: {formatNumber(area?.annualTargets?.participants || 1800)}
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Trend Chart */}
-            <div className="lg:col-span-7 liquid-glass-strong specular-edge rounded-2xl p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="font-display text-lg font-semibold text-[#0E2436]">
-                    Score progression
-                  </h2>
-                  <p className="text-xs text-[#4B6478]">Total marks awarded per month</p>
-                </div>
-                <Link to="/area/scores" className="text-xs font-bold text-[#0F766E] hover:underline">
-                  Breakdown
-                </Link>
-              </div>
-              <div className="mt-5 h-[250px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart
-                    data={(data.scoreHistory || []).map((h) => ({ ...h, label: formatMonthShort(h.month) }))}
-                  >
-                    <defs>
-                      <linearGradient id="areaDashGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#0D9488" stopOpacity={0.32} />
-                        <stop offset="95%" stopColor="#0E2436" stopOpacity={0.02} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#D4E8E5" />
-                    <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#4B6478' }} />
-                    <YAxis domain={[0, 'auto']} tick={{ fontSize: 12, fill: '#4B6478' }} />
-                    <Tooltip />
-                    <Area type="monotone" dataKey="score" stroke="#0E2436" strokeWidth={2.5} fill="url(#areaDashGrad)" />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
-            {/* Committee Card + Annual Targets */}
-            <div className="lg:col-span-5 liquid-glass-strong specular-edge rounded-2xl p-6 space-y-5">
-              <div className="flex items-center gap-3">
-                <AreaCrest
-                  code={area?.code}
-                  logoUrl={area?.logoUrl}
-                  rank={s.currentRank}
-                  size={48}
-                />
-                <div className="min-w-0">
-                  <p className="font-display text-lg font-semibold text-[#0E2436] truncate">
-                    {area?.name}
-                  </p>
-                  <p className="font-ml text-xs text-[#4B6478] truncate">{area?.nameMl}</p>
-                </div>
-              </div>
-
-              <div className="space-y-4 border-t border-[#CFE3E0] pt-4">
-                {[
-                  { label: 'Annual Activities Target', done: s.counts.approved, max: area?.annualTargets?.activities || 24 },
-                  { label: 'Annual Participation Target', done: s.approvedParticipants, max: area?.annualTargets?.participants || 1800 },
-                  { label: 'Target Overall Score', done: s.overallScore, max: area?.annualTargets?.targetScore || 85 },
-                ].map((t) => {
-                  const pct = Math.min(100, Math.round((t.done / Math.max(1, t.max)) * 100));
-                  return (
-                    <div key={t.label}>
-                      <div className="flex justify-between text-xs mb-1">
-                        <span className="font-semibold text-[#10283B]">{t.label}</span>
-                        <span className="text-[#4B6478] tabular-nums">{formatNumber(t.done)} / {formatNumber(t.max)}</span>
-                      </div>
-                      <div className="h-2 rounded-full bg-[#E6F3F1] overflow-hidden">
-                        <div className="h-full rounded-full bg-[#0D9488]" style={{ width: `${pct}%` }} />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {area?.slug && (
-                <Link
-                  to={`/areas/${area.slug}`}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0E2436] hover:text-[#0F766E]"
-                >
-                  View public committee profile <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Recent Reports */}
-            <div className="lg:col-span-7 liquid-glass-strong specular-edge rounded-2xl overflow-hidden">
-              <div className="flex items-center justify-between px-6 py-4 border-b border-[#CFE3E0]">
-                <h2 className="font-display text-lg font-semibold text-[#0E2436]">Recent reports</h2>
-                <Link to="/area/reports" className="text-xs font-bold text-[#0F766E] hover:underline">
-                  View all
-                </Link>
-              </div>
-              <div className="divide-y divide-[#CFE3E0]">
-                {(data.recentReports || []).map((rep) => (
-                  <div key={rep._id} className="px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+          <div className="member-activity">
+            <DashboardPanel icon={FileText} title={ml ? 'സമീപകാല റിപ്പോർട്ടുകൾ' : 'Recent reports'}
+              to="/area/reports" action={ml ? 'എല്ലാം' : 'View all'}>
+              {data.recentReports.map(report => {
+                const photo = report.evidence.find(e => e.mediaType === 'image');
+                return (
+                  <Link to={'/area/reports?report=' + report._id} className="home-list-link member-report" key={report._id}>
+                    {photo ? <img src={photo.url} alt="" /> : <FileText size={20} />}
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-[#0E2436] truncate">{rep.title}</p>
-                      <p className="text-xs text-[#4B6478] tabular-nums">
-                        <span className="font-mono" translate="no">{rep.uniqueId}</span> · {formatDate(rep.eventDate)}
-                      </p>
+                      <span className="block truncate">{ml && report.titleMl || report.title}</span>
+                      <small>{formatDate(report.eventDate)}</small>
                     </div>
-                    <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                      <StatusBadge status={rep.status} />
-                      <span className="hidden sm:inline text-xs font-bold text-[#0E2436] tabular-nums w-14 text-right">
-                        {formatNumber(rep.totalAwardedScore, 1)} pts
-                      </span>
-                    </div>
-                  </div>
-                ))}
-                {!(data.recentReports || []).length && (
-                  <div className="px-6 py-10 text-center text-xs text-[#4B6478]">
-                    No reports submitted yet. Tap <strong>Submit</strong> to add your first project.
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Announcements & Alerts */}
-            <div className="lg:col-span-5 space-y-5">
-              <div className="liquid-glass-strong specular-edge rounded-2xl p-5">
-                <h2 className="flex items-center gap-2 font-display text-base font-semibold text-[#0E2436] mb-3">
-                  <Megaphone className="h-4 w-4 text-[#0D9488]" aria-hidden="true" />
-                  Admin announcements
-                </h2>
-                <div className="space-y-3">
-                  {(data.announcements || []).slice(0, 3).map((a) => (
-                    <div key={a._id} className="border-l-2 border-[#0E2436] pl-3">
-                      <p className="text-xs font-bold text-[#0E2436]">{a.title}</p>
-                      <p className="text-[11px] text-[#4B6478] line-clamp-2 mt-0.5">{a.body}</p>
-                    </div>
-                  ))}
-                  {!(data.announcements || []).length && (
-                    <p className="text-xs text-[#4B6478]">No announcements yet.</p>
-                  )}
-                </div>
-              </div>
-
-              <div className="liquid-glass-strong specular-edge rounded-2xl p-5">
-                <div className="flex items-center justify-between mb-3">
-                  <h2 className="flex items-center gap-2 font-display text-base font-semibold text-[#0E2436]">
-                    <Bell className="h-4 w-4 text-[#0D9488]" aria-hidden="true" />
-                    Latest notifications
-                  </h2>
-                  <Link to="/area/notifications" className="text-[11px] font-bold text-[#0F766E] hover:underline">
-                    See all
+                    <StatusBadge status={report.status} />
+                    <ChevronRight size={16} />
                   </Link>
-                </div>
-                <div className="space-y-2.5">
-                  {(data.notifications || []).slice(0, 3).map((n) => (
-                    <div key={n._id} className="text-xs border-b border-[#E6F3F1] pb-2 last:border-0">
-                      <p className="font-semibold text-[#10283B]">{n.title}</p>
-                      <p className="text-[#4B6478] mt-0.5">{n.message}</p>
-                    </div>
-                  ))}
-                  {!(data.notifications || []).length && (
-                    <p className="text-xs text-[#4B6478]">No notifications yet.</p>
-                  )}
-                </div>
+                );
+              })}
+              {!data.recentReports.length && <div className="member-empty">
+                <FilePlus2 size={26} className="text-leaf" aria-hidden="true" />
+                <p className="text-pine font-bold">{ml ? 'ആദ്യ റിപ്പോർട്ട് സമർപ്പിക്കാം' : 'Send your first project for review'}</p>
+                <p className="text-muted text-sm">{ml ? 'ഫോട്ടോ, വീഡിയോ, PDF എന്നിവ ചേർക്കാം.' : 'Describe your work and attach photos, videos or a PDF.'}</p>
+                <Link to="/area/submit" className="text-link">{ml ? 'റിപ്പോർട്ട് തയ്യാറാക്കുക' : 'Start a report'} <ArrowRight size={15} /></Link>
+              </div>}
+            </DashboardPanel>
+            <DashboardPanel icon={Megaphone} title={ml ? 'പൊതു അറിയിപ്പുകൾ' : 'Announcements'}>
+              {data.announcements.map(a => (
+                <details key={a._id} className="py-3 border-b border-[#dde6e2] text-sm wrap-anywhere">
+                  <summary className="font-semibold">{ml && a.titleMl || a.title}</summary>
+                  <p className="mt-2 text-muted whitespace-pre-line">{a.body}</p>
+                </details>
+              ))}
+              <div className={data.announcements.length ? 'mt-4' : 'member-empty'}>
+                {!data.announcements.length && <>
+                  <Bell size={26} className="text-leaf" aria-hidden="true" />
+                  <p className="text-muted text-sm">{ml ? 'പുതിയ അറിയിപ്പുകളില്ല.' : 'No new announcements.'}</p>
+                </>}
+                <Link className="text-link" to="/area/notifications">{ml ? 'എന്റെ അറിയിപ്പുകൾ' : 'My notifications'} <ArrowRight size={15} /></Link>
               </div>
-            </div>
+              {data.area && <Link to={'/areas/' + data.area.slug} className="home-list-link mt-4">
+                {data.area.name} <ChevronRight className="ml-auto" size={15} />
+              </Link>}
+            </DashboardPanel>
           </div>
-        </div>
-      )}
+          <DashboardPanel icon={Trophy} title={ml ? 'ആദ്യ മൂന്ന് സ്ഥാനങ്ങൾ' : 'Top 3 members'}
+            to="/leaderboard" action={ml ? 'റാങ്ക് പട്ടിക' : 'Scoreboard'}>
+            <Podium rows={data.topMembers} />
+          </DashboardPanel>
+        </>}
+      </div>
     </AreaShell>
   );
 }

@@ -43,7 +43,7 @@ export function Modal({ open, onClose, title, subtitle, widthClass = 'max-w-2xl'
           >
             <div className="flex items-start justify-between gap-4 border-b border-[#0E2436]/10 bg-white/50 px-6 py-4">
               <div className="min-w-0">
-                <h2 className="font-display text-xl font-semibold text-[#0E2436] leading-tight">
+                <h2 className="font-display text-xl font-semibold wrap-anywhere text-[#0E2436] leading-tight">
                   {title}
                 </h2>
                 {subtitle && <p className="mt-0.5 text-sm text-[#4B6478]">{subtitle}</p>}
@@ -57,7 +57,7 @@ export function Modal({ open, onClose, title, subtitle, widthClass = 'max-w-2xl'
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
-            <div className="modal-scroll overflow-y-auto p-6">{children}</div>
+            <div data-lenis-prevent className="modal-scroll overflow-y-auto p-6">{children}</div>
           </motion.div>
         </div>
       )}

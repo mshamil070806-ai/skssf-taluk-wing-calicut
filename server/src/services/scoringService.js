@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { Area } from '../models/Area.js';
+import { User } from '../models/User.js';
 import { ActivityReport } from '../models/ActivityReport.js';
 import { ScoreEntry } from '../models/ScoreEntry.js';
 import { EvaluationConfig } from '../models/EvaluationConfig.js';
@@ -11,7 +12,8 @@ import {
 } from '../config/constants.js';
 
 export async function getEvalConfig() {
-  let config = await EvaluationConfig.findOne({ singletonKey: 'primary' }).populate('excellenceAward.areaId');
+  let config = await EvaluationConfig.findOne({ singletonKey: 'primary' })
+    .populate('excellenceAward.areaId', 'name nameMl slug code logoUrl logoColor logoAccent');
   if (!config) {
     config = await EvaluationConfig.create({
       singletonKey: 'primary',
@@ -91,6 +93,50 @@ export async function recalcReportTotalScore(reportId) {
   return total;
 }
 
+// Group marks per approved report before counting projects. Approval alone
+// doesn't earn a place, but an explicitly awarded zero is still a mark.
+export async function memberRankings({ month, limit } = {}) {
+  const rows = await ActivityReport.aggregate([
+    { $match: {
+      ...NOT_ADMIN_LEDGER_FILTER,
+      status: 'approved', submittedByAdmin: { $ne: true },
+      ...(month ? { month } : {}),
+    } },
+    { $project: { submittedBy: 1, areaId: 1 } },
+    { $lookup: {
+      from: ScoreEntry.collection.name, localField: '_id', foreignField: 'reportId',
+      pipeline: [{ $project: { pointsAwarded: 1 } }], as: 'marks',
+    } },
+    { $match: { 'marks.0': { $exists: true } } },
+    { $lookup: {
+      from: User.collection.name, localField: 'submittedBy', foreignField: '_id',
+      pipeline: [
+        { $match: { isActive: true, role: { $in: ['member', 'area'] } } },
+        { $project: { name: 1, areaId: 1 } },
+      ], as: 'author',
+    } },
+    { $unwind: '$author' },
+    { $match: { $or: [{ areaId: null }, { $expr: { $eq: ['$author.areaId', '$areaId'] } }] } },
+    { $group: {
+      _id: '$submittedBy', name: { $first: '$author.name' }, areaId: { $first: '$author.areaId' },
+      score: { $sum: { $sum: '$marks.pointsAwarded' } }, markedReports: { $sum: 1 },
+    } },
+    { $lookup: {
+      from: Area.collection.name, localField: 'areaId', foreignField: '_id',
+      pipeline: [{ $project: { isActive: 1 } }], as: 'area',
+    } },
+    { $match: { $or: [{ areaId: null }, { 'area.isActive': true }] } },
+    { $project: { name: 1, score: { $round: ['$score', 2] }, markedReports: 1 } },
+    { $sort: { score: -1, markedReports: -1, _id: 1 } },
+    ...(limit ? [{ $limit: limit }] : []),
+  ]);
+  return rows.map((row, i) => ({ ...row, rank: i + 1 }));
+}
+
+export function publicRanks(rows) {
+  return rows.map(({ name, score, markedReports, rank }) => ({ name, score, markedReports, rank }));
+}
+
 /**
  * Computes leaderboard rankings for monthly, quarterly, or overall/annual periods.
  * Includes previous-month delta, criterion breakdown, report counts, and participation totals.
@@ -105,7 +151,7 @@ export async function computeLeaderboard({ period = 'monthly', month = null, qua
   const areas = await Area.find({ isActive: true }).sort({ sortOrder: 1, name: 1 }).lean();
 
   // Gather all score entries for the relevant year so we can compute monthly avg, quarterly weighted, deltas cleanly
-  const scoreFilter = {};
+  const scoreFilter = { areaId: { $ne: null } };
   if (period === 'monthly') {
     scoreFilter.$or = [{ month: activeMonth }, { month: prevMonth }];
   } else if (period === 'quarterly') {
@@ -134,7 +180,7 @@ export async function computeLeaderboard({ period = 'monthly', month = null, qua
         },
       },
     ]),
-    ScoreEntry.distinct('month', { year: activeYear }),
+    ScoreEntry.distinct('month', { year: activeYear, areaId: { $ne: null } }),
   ]);
 
   const sortedMonths = allMonthsDocs.sort();
@@ -323,7 +369,7 @@ export async function computeLeaderboard({ period = 'monthly', month = null, qua
 
   // Monthly history series across available months for comparative charts
   const historyScores = await ScoreEntry.aggregate([
-    { $match: { year: activeYear } },
+    { $match: { year: activeYear, areaId: { $ne: null } } },
     {
       $group: {
         _id: { month: '$month', areaId: '$areaId' },

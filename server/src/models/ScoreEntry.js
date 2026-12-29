@@ -15,7 +15,7 @@ const scoreHistoryItemSchema = new mongoose.Schema(
 const scoreEntrySchema = new mongoose.Schema(
   {
     reportId: { type: mongoose.Schema.Types.ObjectId, ref: 'ActivityReport', required: true, index: true },
-    areaId: { type: mongoose.Schema.Types.ObjectId, ref: 'Area', required: true, index: true },
+    areaId: { type: mongoose.Schema.Types.ObjectId, ref: 'Area', default: null, index: true },
     criterionKey: { type: String, required: true, index: true },
     maxPoints: { type: Number, required: true, min: 1 },
     pointsAwarded: { type: Number, required: true, min: 0 },

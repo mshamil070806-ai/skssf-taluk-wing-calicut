@@ -41,6 +41,9 @@ const router = Router();
 router.use(authenticate, requireRole('admin'));
 mountNotificationRoutes(router);
 
+const pendingReportsFilter = { status: 'submitted', ...NOT_ADMIN_LEDGER_FILTER };
+const reportSummary = 'uniqueId title status submittedBy submittedByAdmin areaId submittedAt totalAwardedScore evidence.url evidence.mediaType';
+
 /* ---------- Dashboard Overview ---------- */
 router.get(
   '/dashboard',
@@ -55,7 +58,9 @@ router.get(
           { $group: { _id: '$status', count: { $sum: 1 }, participants: { $sum: '$participationCount' } } },
         ]),
         AuditLog.find({}).sort({ createdAt: -1 }).limit(8).lean(),
-        ActivityReport.find({ status: { $in: ['submitted', 'revision_requested'] }, ...NOT_ADMIN_LEDGER_FILTER })
+        ActivityReport.find(pendingReportsFilter)
+          .select(reportSummary)
+          .populate('submittedBy', 'name')
           .populate('areaId', 'name code logoColor')
           .sort({ submittedAt: 1 })
           .limit(6)
@@ -80,7 +85,8 @@ router.get(
       stats: {
         areas: monthlyData.leaderboard.length,
         districtAverage,
-        pendingReview: statusCounts.submitted + statusCounts.revision_requested,
+        pendingReview: statusCounts.submitted,
+        awaitingRevision: statusCounts.revision_requested,
         approvedReports: statusCounts.approved,
         rejectedReports: statusCounts.rejected,
         totalParticipants,
@@ -132,7 +138,7 @@ router.get(
   asyncHandler(async (_req, res) => {
     const [areas, users, data] = await Promise.all([
       Area.find({}).sort({ sortOrder: 1, name: 1 }).lean(),
-      User.find({ role: { $in: ['area', 'member'] } }).select('areaId role name email isActive').lean(),
+      User.find({ role: { $in: ['area', 'member'] }, areaId: { $ne: null } }).select('areaId role name email isActive').lean(),
       computeLeaderboard({ period: 'monthly' }),
     ]);
 
@@ -245,9 +251,14 @@ router.put(
           return res.status(409).json({ error: 'This email already has a login. Manage it in Users & access or choose another email.' });
         }
         account ||= new User({ areaId: area._id, role: 'area', designation: 'Committee Coordinator' });
-        account.name = area.coordinatorName;
-        account.email = area.coordinatorEmail;
-        account.phone = area.coordinatorPhone;
+        // Resetting a password must not erase details edited in My profile.
+        if (account.isNew || (area.isModified('coordinatorName') && account.name === previous.coordinatorName)) {
+          account.name = area.coordinatorName;
+        }
+        if (account.isNew || area.isModified('coordinatorEmail')) account.email = area.coordinatorEmail;
+        if (account.isNew || (area.isModified('coordinatorPhone') && account.phone === previous.coordinatorPhone)) {
+          account.phone = area.coordinatorPhone;
+        }
         if (loginPassword) account.passwordHash = await bcrypt.hash(loginPassword, 10);
         await account.validate();
       }
@@ -354,6 +365,43 @@ router.delete(
 );
 
 /* ---------- Report Review & Evaluation ---------- */
+// Private feedback follows the author. Only a report the admin filed on a
+// committee's behalf may notify the entire committee. Older rows lack the flag.
+async function notifyReportOwner(report, alert) {
+  const areaId = report.areaId?._id || report.areaId;
+  const recipientId = report.submittedBy;
+  const committeeReport = areaId && (report.submittedByAdmin ??
+    Boolean(await User.exists({ _id: recipientId, role: 'admin' })));
+  if (!committeeReport && !recipientId) return;
+  await notify({
+    recipientRole: 'area',
+    areaId,
+    recipientId: committeeReport ? null : recipientId,
+    ...alert,
+  });
+}
+
+router.get(
+  '/reports/pending-count',
+  asyncHandler(async (_req, res) => {
+    res.json({ pendingCount: await ActivityReport.countDocuments(pendingReportsFilter) });
+  })
+);
+
+router.get(
+  '/reports/:id',
+  asyncHandler(async (req, res) => {
+    const report = await ActivityReport.findOne({ _id: req.params.id, ...NOT_ADMIN_LEDGER_FILTER })
+      .select('-voters')
+      .populate('areaId', 'name code')
+      .populate('submittedBy', 'name email phone role')
+      .lean();
+    if (!report) return res.status(404).json({ error: 'Report not found.' });
+    const scores = await ScoreEntry.find({ reportId: report._id }).select('criterionKey pointsAwarded').lean();
+    res.json({ report: { ...report, scores } });
+  })
+);
+
 router.get(
   '/reports',
   asyncHandler(async (req, res) => {
@@ -363,8 +411,32 @@ router.get(
     if (req.query.month && req.query.month !== 'all') filter.month = req.query.month;
     if (req.query.category && req.query.category !== 'all') filter.categoryKey = req.query.category;
 
+    if (req.query.view === 'queue') {
+      const [reports, config, areas] = await Promise.all([
+        ActivityReport.find(filter)
+          .select(reportSummary)
+          .populate('submittedBy', 'name')
+          .populate('areaId', 'name')
+          .sort({ submittedAt: -1 })
+          .lean(),
+        getEvalConfig(),
+        Area.find({ isActive: true }).select('name code manualRank committeeType').sort({ name: 1 }).lean(),
+      ]);
+      // Approving without marks and awarding an explicit zero are different decisions.
+      const zeroTotals = reports.filter(r => r.status === 'approved' && !r.totalAwardedScore).map(r => r._id);
+      const zeroMarks = zeroTotals.length
+        ? await ScoreEntry.distinct('reportId', { reportId: { $in: zeroTotals } })
+        : [];
+      const marked = new Set(zeroMarks.map(String));
+      return res.json({
+        reports: reports.map(r => ({ ...r, hasMarks: r.totalAwardedScore > 0 || marked.has(String(r._id)) })),
+        areas, criteria: config.criteria, currentCycleMonth: config.currentCycleMonth,
+      });
+    }
+
     const reports = await ActivityReport.find(filter)
       .select('-voters')
+      .populate('submittedBy', 'name email phone role')
       .populate('areaId', 'name nameMl code slug logoColor logoAccent')
       .sort({ status: -1, submittedAt: -1 })
       .lean();
@@ -391,6 +463,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const report = await ActivityReport.findById(req.params.id).lean();
     if (!report) return res.status(404).json({ error: 'Report not found.' });
+    if (!report.areaId) return res.json({ month: report.month, areaId: null, status: report.status, caps: [] });
 
     const config = await getEvalConfig();
     const existingForReport = await ScoreEntry.find({ reportId: report._id }).lean();
@@ -420,7 +493,9 @@ const reviewSchema = z.object({
   decision: z.enum(['approve', 'reject', 'revision']),
   mark: z.preprocess(
     (value) => value === '' || value === null ? undefined : value,
-    z.coerce.number().min(0, 'Marks cannot be negative.').max(10000, 'Mark is too large.').optional()
+    z.union([z.number(), z.string().trim().min(1)]).pipe(
+      z.coerce.number().min(0, 'Marks cannot be negative.').max(10000, 'Mark is too large.')
+    ).optional()
   ),
   feedback: z.string().trim().max(1200).optional().default(''),
   reason: z.string().trim().max(1200).optional().default(''),
@@ -445,7 +520,7 @@ router.post(
       return res.status(400).json({ error: 'Only approved reports can receive marks.' });
     }
     if (decision === 'revision' && !feedback && !reason) {
-      return res.status(400).json({ error: 'Explain what the committee should change.' });
+      return res.status(400).json({ error: 'Explain what the author should change.' });
     }
 
     const current = await ActivityReport.findOne({ _id: req.params.id, ...NOT_ADMIN_LEDGER_FILTER })
@@ -468,6 +543,7 @@ router.post(
       { _id: reportId, updatedAt: expectedUpdatedAt || current.updatedAt },
       {
         status,
+        totalAwardedScore: points,
         reviewedBy: req.user._id,
         reviewedByName: req.user.name,
         reviewedAt: new Date(),
@@ -512,10 +588,6 @@ router.post(
     } else if (!approved && scores.length) {
       await ScoreEntry.deleteMany({ reportId });
     }
-    if (scoring || !approved) {
-      report.totalAwardedScore = points;
-      await report.save();
-    }
 
     const type = scoring ? 'scored' : approved ? 'approved' : rejected ? 'rejected' : 'revision';
     const title = {
@@ -524,14 +596,16 @@ router.post(
       rejected: 'Report rejected',
       revision: 'Revision requested',
     }[type];
-    await notify({
-      recipientRole: 'area',
-      areaId,
+    await notifyReportOwner(report, {
       type,
       title: `${title} · ${report.uniqueId}`,
       message: `${report.title}${note ? ' — ' + note : ''}`,
       link: `/area/reports?report=${reportId}`,
     });
+    await Notification.updateMany(
+      { recipientRole: 'admin', type: 'submitted', link: `/admin/evaluations?report=${reportId}` },
+      { $addToSet: { readBy: req.user._id } }
+    );
     await logAudit({
       actor: req.user,
       action: scoring ? 'REPORT_APPROVED_AND_MARKED' : `REPORT_${status.toUpperCase()}`,
@@ -560,6 +634,7 @@ router.post(
 
     const report = await ActivityReport.findById(req.params.id).populate('areaId', 'name');
     if (!report) return res.status(404).json({ error: 'Report not found.' });
+    if (!report.areaId) return res.status(400).json({ error: 'Use the review form to mark individual reports.' });
 
     // Strict PDF rule: ONLY approved reports can be scored
     if (report.status !== 'approved') {
@@ -625,9 +700,7 @@ router.post(
       (r) => String(r.areaId) === String(report.areaId._id || report.areaId)
     )?.rank;
 
-    await notify({
-      recipientRole: 'area',
-      areaId: report.areaId._id || report.areaId,
+    await notifyReportOwner(report, {
       type: 'scored',
       title: `Score awarded: ${entry.pointsAwarded} pts`,
       message: `${report.uniqueId} earned ${entry.pointsAwarded}/${usage.maxPoints} in ${usage.criterion.label}.`,
@@ -672,8 +745,13 @@ router.put(
 
     const entry = await ScoreEntry.findById(req.params.entryId);
     if (!entry) return res.status(404).json({ error: 'Score entry not found.' });
-    if (!await ActivityReport.exists({ _id: entry.reportId, status: 'approved' })) {
+    const report = await ActivityReport.findOne({ _id: entry.reportId, status: 'approved' })
+      .select('areaId submittedBy submittedByAdmin').lean();
+    if (!report) {
       return res.status(400).json({ error: 'Only approved reports can receive marks.' });
+    }
+    if (!report.areaId || !entry.areaId) {
+      return res.status(400).json({ error: 'Use the review form to mark individual reports.' });
     }
 
     const usage = await getMonthlyCriterionUsage({
@@ -716,9 +794,7 @@ router.put(
       ip: req.ip,
     });
 
-    await notify({
-      recipientRole: 'area',
-      areaId: entry.areaId,
+    await notifyReportOwner(report, {
       type: 'scored',
       title: `Score revised (${usage.criterion.label})`,
       message: `Updated from ${previousPoints} to ${newPoints} pts. Reason: ${parsed.data.reason}`,
@@ -732,9 +808,9 @@ router.put(
 router.post(
   '/reports/:id/best-activity',
   asyncHandler(async (req, res) => {
-    const report = await ActivityReport.findById(req.params.id).populate('areaId', 'name');
-    if (!report || report.status !== 'approved') {
-      return res.status(400).json({ error: 'Only approved reports can be crowned Best Activity of the Month.' });
+    const report = await ActivityReport.findOne({ _id: req.params.id, ...NOT_ADMIN_LEDGER_FILTER }).populate('areaId', 'name');
+    if (!report?.areaId || report.status !== 'approved') {
+      return res.status(400).json({ error: 'Only approved committee reports can be selected as Best Activity of the Month.' });
     }
 
     await ActivityReport.updateMany(
@@ -1053,11 +1129,11 @@ router.post(
         committeeType: parsed.data.newCommitteeType || 'Area Committee',
         coordinatorName: parsed.data.name,
         coordinatorEmail: email,
-        coordinatorPhone: parsed.data.phone || '',
-        members: [{ name: parsed.data.name, role: 'Coordinator', phone: parsed.data.phone || '' }],
+        members: [{ name: parsed.data.name, role: 'Coordinator' }],
       });
       finalAreaId = createdArea._id;
-    } else if (parsed.data.role !== 'admin' && (!finalAreaId || !await Area.exists({ _id: finalAreaId, isActive: true }))) {
+    } else if ((parsed.data.role === 'area' || (parsed.data.role === 'member' && finalAreaId)) &&
+        (!finalAreaId || !await Area.exists({ _id: finalAreaId, isActive: true }))) {
       return res.status(400).json({ error: 'Choose an active committee for this account.' });
     }
 
@@ -1125,7 +1201,7 @@ router.put(
 
     if (isPrimary && (wouldDemote || wouldDeactivate)) {
       return res.status(403).json({
-        error: 'The primary Taluk Admin account is protected and cannot be demoted or suspended.',
+        error: 'The primary administrator cannot be demoted or suspended.',
       });
     }
     if (isSelf && (wouldDemote || wouldDeactivate)) {
@@ -1139,11 +1215,12 @@ router.put(
       });
     }
 
+    const originalRole = user.role;
     if (role) user.role = role;
     if (user.role === 'admin') user.areaId = null;
     else if (areaId !== undefined) user.areaId = areaId || null;
     if (typeof isActive === 'boolean') user.isActive = isActive;
-    if (user.role !== 'admin' && user.isActive && (areaId !== undefined || role || isActive)) {
+    if (user.requiresArea && user.isActive && (areaId !== undefined || role || isActive)) {
       if (!user.areaId || !await Area.exists({ _id: user.areaId, isActive: true })) {
         return res.status(400).json({ error: 'Choose an active committee before granting access.' });
       }
@@ -1155,6 +1232,15 @@ router.put(
       user.passwordHash = await bcrypt.hash(String(newPassword), 10);
       user.resetTokenHash = null;
       user.resetTokenExpires = null;
+    }
+    // Freeze the old authorship before changing roles. Promoting a member
+    // must not turn earlier submissions into committee-wide admin reports.
+    if (user.role !== originalRole) {
+      await ActivityReport.updateMany(
+        { submittedBy: user._id, submittedByAdmin: { $exists: false } },
+        { $set: { submittedByAdmin: originalRole === 'admin' } },
+        { timestamps: false }
+      );
     }
     await user.save();
 
@@ -1182,7 +1268,7 @@ router.delete(
 
     if (target.email?.toLowerCase() === PRIMARY_ADMIN_EMAIL) {
       return res.status(403).json({
-        error: 'The primary Taluk Admin account is protected and cannot be deleted.',
+        error: 'The primary administrator cannot be deleted.',
       });
     }
     if (target.role === 'admin' && target.isActive) {
@@ -1227,7 +1313,7 @@ router.post(
       recipientRole: 'all',
       type: 'ranking',
       title: 'Official Rankings Updated',
-      message: 'District Admin updated the official committee rankings on the live leaderboard.',
+      message: 'The administrator updated the official committee rankings.',
       link: '/leaderboard',
     });
 
@@ -1258,7 +1344,7 @@ router.post(
     const year = Number(month.split('-')[0]);
     const quarter = getQuarterFromMonth(month);
     const pointsMap = req.body.scores || {};
-    const comment = String(req.body.comment || 'Direct official evaluation score set by District Admin').trim();
+    const comment = String(req.body.comment || 'Official committee score set by the administrator').trim();
     if (!config.criteria.some(({ key }) => pointsMap[key] !== undefined && pointsMap[key] !== '')) {
       return res.status(400).json({ error: 'Enter at least one score.' });
     }
@@ -1285,6 +1371,7 @@ router.post(
         uniqueId: `AC-ADMIN-${month}-${area.code}`,
         areaId: area._id,
         submittedBy: req.user._id,
+        submittedByAdmin: true,
         title: `${area.name} — Official ${month} Evaluation`,
         categoryKey: 'programme_implementation',
         eventDate: new Date(`${month}-15T10:00:00Z`),
@@ -1293,8 +1380,8 @@ router.post(
         quarter,
         description: comment,
         participationCount: 0,
-        organizers: 'District Committee Admin Panel',
-        venue: 'District Evaluation Desk',
+        organizers: 'Twalaba Wing',
+        venue: 'Administrator portal',
         status: 'approved',
         reviewedBy: req.user._id,
         reviewedByName: req.user.name,
@@ -1357,7 +1444,7 @@ router.post(
       areaId: area._id,
       type: 'ranking',
       title: `Official score published for ${month}`,
-      message: `District Admin set ${area.name}'s official score to ${total.toFixed(1)} / 100 for ${month}.`,
+      message: `The administrator set the official score for ${area.name} to ${total.toFixed(1)} / 100 for ${month}.`,
       link: '/leaderboard',
     });
 
@@ -1440,6 +1527,7 @@ router.post(
     const report = await createActivityReport({
       areaId: area._id,
       submittedBy: req.user._id,
+      submittedByAdmin: true,
       title: parsed.data.title,
       titleMl: parsed.data.titleMl,
       categoryKey: parsed.data.categoryKey,
@@ -1458,7 +1546,7 @@ router.post(
       reviewedBy: shouldApprove ? req.user._id : null,
       reviewedByName: shouldApprove ? req.user.name : '',
       reviewedAt: shouldApprove ? new Date() : null,
-      adminFeedback: shouldApprove ? 'Added directly by District Admin.' : '',
+      adminFeedback: shouldApprove ? 'Added by the administrator.' : '',
     });
     const { uniqueId } = report;
 
@@ -1466,7 +1554,7 @@ router.post(
       recipientRole: 'area',
       areaId: area._id,
       type: shouldApprove ? 'approved' : 'submitted',
-      title: `District Admin sent report: ${uniqueId}`,
+      title: `Administrator sent report ${uniqueId}`,
       message: `"${report.title}" was recorded for ${area.name}${shouldApprove ? ' and marked approved.' : '.'}`,
       link: `/area/reports?report=${report._id}`,
     });
@@ -1485,34 +1573,51 @@ router.post(
 );
 
 /* ---------- Custom Targeted Notifications & Official Report Dispatch ---------- */
+const notificationId = z.string().regex(/^[a-f0-9]{24}$/i, 'Choose a valid recipient.');
+const sendNotificationSchema = z.strictObject({
+  title: z.string().trim().min(3, 'Enter a title with at least 3 characters.').max(160),
+  message: z.string().trim().min(5, 'Enter a message with at least 5 characters.').max(2000),
+  type: z.enum(['announcement', 'deadline', 'ranking', 'submitted', 'approved']).default('announcement'),
+  recipientRole: z.enum(['all', 'area', 'admin']).optional(),
+  areaId: notificationId.nullish(),
+  recipientId: notificationId.nullish(),
+  link: z.string().max(500).regex(/^\/(?!\/)[a-z0-9/?=&_-]*$/i, 'Choose a page in this portal.').optional(),
+});
+
 router.post(
   '/notifications/send',
   asyncHandler(async (req, res) => {
-    const title = String(req.body.title || '').trim();
-    const message = String(req.body.message || '').trim();
-    const recipientRole = ['all', 'area', 'admin'].includes(req.body.recipientRole) ? req.body.recipientRole : 'all';
-    const areaId = req.body.areaId || null;
-    const type = ['announcement', 'deadline', 'ranking', 'submitted', 'approved'].includes(req.body.type)
-      ? req.body.type
-      : 'announcement';
+    const parsed = sendNotificationSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+    const { title, message, type, areaId, recipientId, recipientRole, link } = parsed.data;
 
-    if (title.length < 3 || title.length > 160 || message.length < 5 || message.length > 2000) {
-      return res.status(400).json({ error: 'Enter a clear title and message for the notification.' });
+    // Older clients sent areaId: null for the "all" option. A missing,
+    // conflicting or invalid target must never silently become a broadcast.
+    const legacyAll = areaId === null && recipientId === undefined && recipientRole === undefined;
+    const targeted = Boolean(areaId || recipientId);
+    if ((areaId && recipientId) || (targeted && recipientRole && recipientRole !== 'area') ||
+        (!targeted && !legacyAll && recipientRole !== 'all' && recipientRole !== 'admin')) {
+      return res.status(400).json({ error: 'Choose one audience for the notification.' });
     }
-    if (areaId && (typeof areaId !== 'string' || !(await Area.exists({ _id: areaId })))) {
-      return res.status(400).json({ error: 'Choose an existing committee.' });
+    if (areaId && !await Area.exists({ _id: areaId, isActive: true })) {
+      return res.status(400).json({ error: 'Choose an active committee.' });
     }
-    if (req.body.link && (typeof req.body.link !== 'string' || !/^\/[a-z0-9/?=&_-]*$/i.test(req.body.link) || req.body.link.startsWith('//'))) {
-      return res.status(400).json({ error: 'Choose a page in this portal.' });
+    if (recipientId) {
+      const user = await User.findOne({ _id: recipientId, isActive: true, role: { $in: ['member', 'area'] } })
+        .select('role areaId').lean();
+      if (!user || (user.areaId ? !await Area.exists({ _id: user.areaId, isActive: true }) : user.role !== 'member')) {
+        return res.status(400).json({ error: 'Choose an active user.' });
+      }
     }
 
     const doc = await notify({
-      recipientRole: areaId ? 'area' : recipientRole,
+      recipientRole: targeted ? 'area' : recipientRole || 'all',
+      recipientId,
       areaId,
       type,
       title,
       message,
-      link: req.body.link || (type === 'ranking' ? '/leaderboard' : '/area/notifications'),
+      link: link || (type === 'ranking' ? '/leaderboard' : recipientRole === 'admin' ? '/admin/announcements?tab=alerts' : '/area/notifications'),
     });
     if (!doc) return res.status(500).json({ error: 'The notification could not be sent. Try again.' });
 
@@ -1521,7 +1626,7 @@ router.post(
       action: 'NOTIFICATION_SENT',
       entityType: 'Notification',
       entityId: doc?._id || '',
-      summary: `Sent notification "${title}" to ${areaId ? `area ${areaId}` : recipientRole}.`,
+      summary: `Sent notification "${title}" to ${recipientId ? `user ${recipientId}` : areaId ? `area ${areaId}` : doc.recipientRole}.`,
       ip: req.ip,
     });
 

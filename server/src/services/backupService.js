@@ -14,7 +14,7 @@ export async function createDatabaseBackup({ trigger = 'manual', actor = null } 
 
   const collections = await db.listCollections().toArray();
   const payload = {
-    app: 'SKSSF TALUK WING CALICUT',
+    app: 'SKSSF TWALABA WING CALICUT',
     exportedAt: new Date().toISOString(),
     trigger,
     collections: {},

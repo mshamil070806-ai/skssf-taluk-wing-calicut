@@ -36,8 +36,8 @@ export function AreasDirectoryPage() {
   return (
     <div className="min-h-dvh flex flex-col liquid-ambient-light">
       <Navbar />
-      <main id="main-content" className="flex-1 pt-[104px] pb-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <main id="main-content" className="flex-1 pt-8 sm:pt-12 pb-20">
+        <div className="portal-wrap">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#0E2436]/10 pb-8">
             <div>
               <h1 className="font-display text-3xl sm:text-5xl font-semibold text-[#0E2436]">
@@ -65,7 +65,7 @@ export function AreasDirectoryPage() {
                 </div>
               )}
               <Link
-                to="/register"
+                to="/register?type=committee"
                 className="liquid-btn-coral btn-civic inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold"
               >
                 <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
@@ -84,7 +84,7 @@ export function AreasDirectoryPage() {
                 Sign in as District Admin to add Area Committees with logos and photos, or register a new committee account directly.
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
-                <Link to="/register" className="liquid-btn-coral rounded-xl px-5 py-2.5 text-xs font-bold">
+                <Link to="/register?type=committee" className="liquid-btn-coral rounded-xl px-5 py-2.5 text-xs font-bold">
                   Create Committee
                 </Link>
                 <Link to="/login" className="rounded-xl border border-[#CFE3E0] bg-white/80 px-5 py-2.5 text-xs font-bold text-[#0E2436]">

@@ -15,8 +15,8 @@ const criterionSchema = new mongoose.Schema(
 const evaluationConfigSchema = new mongoose.Schema(
   {
     singletonKey: { type: String, unique: true, default: 'primary' },
-    districtName: { type: String, default: 'SKSSF TALUK WING CALICUT' },
-    districtNameMl: { type: String, default: 'SKSSF താലൂക്ക് വിംഗ് കാലിക്കറ്റ്' },
+    districtName: { type: String, default: 'SKSSF TWALABA WING CALICUT' },
+    districtNameMl: { type: String, default: 'SKSSF ത്വലബ വിംഗ് കാലിക്കറ്റ്' },
     siteLogoUrl: { type: String, default: '/images/logo.jpg' },
     currentCycleMonth: { type: String, default: () => getMonthKey(new Date()) },
     annualCalcMode: {

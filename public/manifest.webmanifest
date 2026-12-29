@@ -1,7 +1,7 @@
 {
-  "name": "SKSSF Taluk Wing Calicut — Committee Portal",
+  "name": "SKSSF Twalaba Wing Calicut — Member Portal",
   "short_name": "SKSSF Calicut",
-  "description": "Committee Portal, Project Reporting with Photos & Videos, Admin Marking, and Live Rank Board.",
+  "description": "Member Portal, Project Reporting with Photos & Videos, Admin Marking, and Live Rank Board.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -49,7 +49,7 @@ export function MediaLightbox({ report, onClose }) {
       if (navigator.share) {
         await navigator.share({
           title: report.title,
-          text: `${report.title} — ${report.areaId?.name || 'SKSSF Taluk Wing Calicut'}`,
+          text: `${report.title} — ${report.areaId?.name || 'SKSSF Twalaba Wing Calicut'}`,
           url: shareUrl,
         });
       } else if (navigator.clipboard) {

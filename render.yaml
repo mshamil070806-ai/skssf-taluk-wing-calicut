@@ -13,6 +13,10 @@ services:
         value: 5000
       - key: JWT_SECRET
         generateValue: true
+      - key: PRIMARY_ADMIN_EMAIL
+        sync: false
+      - key: INITIAL_ADMIN_PASSWORD
+        sync: false
       - key: CLIENT_ORIGIN
         sync: false
       - key: MONGO_URI

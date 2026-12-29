@@ -7,12 +7,14 @@ import { ScoreEntry } from '../models/ScoreEntry.js';
 import { HelpRequest } from '../models/HelpRequest.js';
 import { authenticate, optionalAuth } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
-import { computeLeaderboard, getEvalConfig } from '../services/scoringService.js';
+import { computeLeaderboard, getEvalConfig, memberRankings, publicRanks } from '../services/scoringService.js';
 import { generateLeaderboardExcel, generateLeaderboardPDF } from '../services/exportService.js';
 import { NOT_ADMIN_LEDGER_FILTER } from '../config/constants.js';
 import { notify } from '../services/notificationService.js';
 
 const router = Router();
+const publicWork = { status: 'approved', areaId: { $ne: null }, ...NOT_ADMIN_LEDGER_FILTER };
+const hideContacts = '-coordinatorEmail -coordinatorPhone -members.phone';
 
 const helpSchema = z.object({
   name: z.string().trim().min(2, 'Enter your name.').max(120),
@@ -30,7 +32,7 @@ function getVoterKey(req) {
   return `ip:${req.ip || 'anon'}`;
 }
 
-function decorateWork(rep, voterKey) {
+function decorateWork({ editHistory, adminFeedback, reviewedBy, reviewedByName, submittedBy, ...rep }, voterKey) {
   const voters = rep.voters || [];
   return {
     ...rep,
@@ -46,25 +48,27 @@ router.get(
   asyncHandler(async (req, res) => {
     const voterKey = getVoterKey(req);
     const config = await getEvalConfig();
-    const [monthlyData, overallData, approvedCount, participantsAgg, bestActivity, announcements, topWorksRaw] =
+    const [monthlyData, overallData, approvedCount, participantsAgg, bestActivity, announcements, topWorksRaw, topMembers, monthlyMembers] =
       await Promise.all([
         computeLeaderboard({ period: 'monthly', month: config.currentCycleMonth }),
         computeLeaderboard({ period: 'overall' }),
-        ActivityReport.countDocuments({ status: 'approved', ...NOT_ADMIN_LEDGER_FILTER }),
+        ActivityReport.countDocuments(publicWork),
         ActivityReport.aggregate([
-          { $match: { status: 'approved', ...NOT_ADMIN_LEDGER_FILTER } },
+          { $match: publicWork },
           { $group: { _id: null, total: { $sum: '$participationCount' } } },
         ]),
-        ActivityReport.findOne({ status: 'approved', isBestActivityOfMonth: true, ...NOT_ADMIN_LEDGER_FILTER })
+        ActivityReport.findOne({ ...publicWork, isBestActivityOfMonth: true })
           .sort({ bestActivityMonth: -1, updatedAt: -1 })
           .populate('areaId', 'name nameMl slug code logoUrl logoColor logoAccent')
           .lean(),
         Announcement.find({ published: true }).sort({ pinned: -1, createdAt: -1 }).limit(5).lean(),
-        ActivityReport.find({ status: 'approved', ...NOT_ADMIN_LEDGER_FILTER })
+        ActivityReport.find(publicWork)
           .sort({ votesCount: -1, eventDate: -1 })
           .limit(6)
           .populate('areaId', 'name nameMl slug code logoUrl logoColor logoAccent coverImageUrl')
           .lean(),
+        memberRankings({ limit: 3 }),
+        memberRankings({ month: config.currentCycleMonth, limit: 3 }),
       ]);
 
     const scoredRows = monthlyData.leaderboard.filter((r) => r.hasScore);
@@ -100,6 +104,8 @@ router.get(
       },
       monthlyLeaderboard: monthlyData.leaderboard,
       overallLeaderboard: overallData.leaderboard,
+      topMembers: publicRanks(topMembers),
+      monthlyMembers: publicRanks(monthlyMembers),
       monthlySeries: monthlyData.monthlySeries,
       availableMonths: monthlyData.availableMonths,
       criteria: criterionAverages,
@@ -124,6 +130,15 @@ router.get(
 );
 
 router.get(
+  '/members/leaderboard',
+  asyncHandler(async (req, res) => {
+    const { currentCycleMonth } = await getEvalConfig();
+    const month = req.query.period === 'monthly' ? currentCycleMonth : undefined;
+    res.json({ leaderboard: publicRanks(await memberRankings({ month })), activeMonth: currentCycleMonth });
+  })
+);
+
+router.get(
   '/leaderboard',
   asyncHandler(async (req, res) => {
     const period = ['monthly', 'quarterly', 'overall'].includes(req.query.period)
@@ -143,7 +158,7 @@ router.get(
   '/areas',
   asyncHandler(async (_req, res) => {
     const data = await computeLeaderboard({ period: 'overall' });
-    const areas = await Area.find({ isActive: true }).sort({ sortOrder: 1, name: 1 }).lean();
+    const areas = await Area.find({ isActive: true }).select(hideContacts).sort({ sortOrder: 1, name: 1 }).lean();
     const enriched = areas.map((area) => {
       const stats = data.leaderboard.find((r) => String(r.areaId) === String(area._id));
       return {
@@ -166,7 +181,7 @@ router.get(
   optionalAuth,
   asyncHandler(async (req, res) => {
     const voterKey = getVoterKey(req);
-    const area = await Area.findOne({ slug: req.params.slug.toLowerCase(), isActive: true }).lean();
+    const area = await Area.findOne({ slug: req.params.slug.toLowerCase(), isActive: true }).select(hideContacts).lean();
     if (!area) {
       return res.status(404).json({ error: 'Area Committee not found.' });
     }
@@ -226,9 +241,9 @@ router.get(
   optionalAuth,
   asyncHandler(async (req, res) => {
     const voterKey = getVoterKey(req);
-    const filter = { status: 'approved', ...NOT_ADMIN_LEDGER_FILTER };
-    if (req.query.areaId) filter.areaId = req.query.areaId;
-    if (req.query.category) filter.categoryKey = req.query.category;
+    const filter = { ...publicWork };
+    if (typeof req.query.areaId === 'string' && req.query.areaId) filter.areaId = req.query.areaId;
+    if (typeof req.query.category === 'string' && req.query.category) filter.categoryKey = req.query.category;
 
     const sortObj = req.query.sort === 'recent' ? { eventDate: -1 } : { votesCount: -1, eventDate: -1 };
     const [worksRaw, areas, config] = await Promise.all([
@@ -253,8 +268,8 @@ router.post(
   optionalAuth,
   asyncHandler(async (req, res) => {
     const voterKey = getVoterKey(req);
-    const report = await ActivityReport.findById(req.params.id);
-    if (!report || report.status !== 'approved') {
+    const report = await ActivityReport.findOne({ ...publicWork, _id: req.params.id });
+    if (!report) {
       return res.status(404).json({ error: 'Work not found or not published for voting yet.' });
     }
 
@@ -336,7 +351,7 @@ router.post(
 
     res.status(201).json({
       id: helpDoc._id,
-      message: 'Your message was sent to the Taluk admin.',
+      message: 'Your message was sent to the Twalaba admin.',
     });
   })
 );

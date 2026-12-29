@@ -3,6 +3,7 @@ import { Link, NavLink } from 'react-router-dom';
 import { Globe2, LogIn, Menu, X, LayoutDashboard } from 'lucide-react';
 import { useLang } from '../../context/LangContext';
 import { useAuth } from '../../context/AuthContext';
+import { NotificationBell } from './NotificationBell';
 import { Brand } from './BrandLogo';
 
 export function Navbar() {
@@ -38,13 +39,13 @@ export function Navbar() {
   ];
   const admin = user?.role === 'admin';
   const portal = user ? (admin ? '/admin' : '/area') : '/login';
-  const label = user ? (admin ? (ml ? 'അഡ്മിൻ' : 'Admin panel') : (ml ? 'എന്റെ കമ്മിറ്റി' : 'My committee')) : (ml ? 'ലോഗിൻ' : 'Log in');
+  const label = user ? (admin ? (ml ? 'അഡ്മിൻ' : 'Admin panel') : (ml ? 'എന്റെ പേജ്' : 'My dashboard')) : (ml ? 'ലോഗിൻ' : 'Log in');
   const Icon = user ? LayoutDashboard : LogIn;
 
   return (
     <header ref={header} className="site-header no-print">
       <div className="portal-wrap header-inner">
-        <Link to="/" onClick={() => setOpen(false)} aria-label="SKSSF Taluk Wing Calicut"><Brand /></Link>
+        <Link to="/" onClick={() => setOpen(false)} aria-label="SKSSF Twalaba Wing Calicut"><Brand /></Link>
         <nav id="site-navigation" className={'primary-nav' + (open ? ' is-open' : '')} aria-label="Main">
           {links.map(([url, name]) =>
             <NavLink key={url} to={url} end={url === '/'} onClick={() => setOpen(false)}>{name}</NavLink>
@@ -56,6 +57,7 @@ export function Navbar() {
             aria-label={ml ? 'Switch to English' : 'Switch to Malayalam'}>
             <Globe2 size={17} />{ml ? 'English' : 'മലയാളം'}
           </button>
+          {user && !user.needsProfile && <NotificationBell />}
           <Link className="portal-btn header-login" to={portal}><Icon size={17} />{label}</Link>
           <button type="button" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open}
             aria-controls="site-navigation" className="menu-trigger" ref={menu} onClick={() => setOpen(!open)}>
