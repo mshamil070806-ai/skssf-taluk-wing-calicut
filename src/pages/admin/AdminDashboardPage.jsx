@@ -13,6 +13,7 @@ import { ClipboardCheck, ArrowUpRight, Send, ChevronRight, FileText } from 'luci
 import { AdminShell } from './AdminShell';
 import { AreaCrest } from '../../components/ui/AreaCrest';
 import { useLiveData } from '../../lib/useLiveData';
+import { assetUrl } from '../../lib/api';
 import { formatDateTime, formatMonthLabel, formatNumber } from '../../lib/format';
 
 export function AdminDashboardPage() {
@@ -72,7 +73,7 @@ export function AdminDashboardPage() {
                     <Link key={rep._id} to={'/admin/evaluations?report=' + rep._id}
                       className="flex items-center gap-3 px-5 py-3.5 hover:bg-[#f0f6f2]">
                       {photo ? (
-                        <img className="h-12 w-12 shrink-0 rounded-lg object-cover" src={photo.url} alt="" />
+                        <img className="h-12 w-12 shrink-0 rounded-lg object-cover" src={assetUrl(photo.url)} alt="" />
                       ) : (
                         <span className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-[#eef6f0] text-leaf">
                           <FileText size={20} aria-hidden="true" />

@@ -3,7 +3,7 @@ import { Plus, Edit3, Upload, Trash2, ImagePlus, Building2 } from 'lucide-react'
 import { AdminShell } from './AdminShell';
 import { AreaCrest } from '../../components/ui/AreaCrest';
 import { Modal } from '../../components/ui/Modal';
-import { apiRequest } from '../../lib/api';
+import { apiRequest, assetUrl } from '../../lib/api';
 import { formatNumber } from '../../lib/format';
 import { useToast } from '../../context/ToastContext';
 
@@ -180,7 +180,7 @@ export function AdminAreasPage() {
               {/* Committee Cover Photo */}
               <div className="relative h-40 bg-gradient-to-br from-[#0E2436] via-[#134054] to-[#0D9488] overflow-hidden">
                 {area.coverImageUrl ? (
-                  <img src={area.coverImageUrl} alt={`${area.name} photo`} className="h-full w-full object-cover" />
+                  <img src={assetUrl(area.coverImageUrl)} alt={`${area.name} photo`} className="h-full w-full object-cover" />
                 ) : (
                   <div className="h-full w-full flex items-center justify-center text-white/60 text-xs font-medium">
                     No committee photo uploaded yet

@@ -29,6 +29,8 @@ jobs:
         run: npm ci
 
       - name: Build frontend
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
         run: npx vite build --base="/${{ github.event.repository.name }}/"
 
       - name: Prefix public asset paths for GitHub Pages subpath
@@ -45,11 +47,24 @@ jobs:
                 if (ent.isDirectory()) walk(full);
                 else if (/\.(html|js|css|webmanifest)$/.test(ent.name)) {
                   let text = fs.readFileSync(full, "utf8");
-                  const next = text
+                  let next = text
                     .replace(/(["'\''\(])\/images\//g, `$1${base}/images/`)
                     .replace(/(["'\''\(])\/icons\//g, `$1${base}/icons/`)
+                    .replace(/(["'\''\(])\/fonts\//g, `$1${base}/fonts/`)
                     .replace(/(["'\''\(])\/manifest\.webmanifest/g, `$1${base}/manifest.webmanifest`)
                     .replace(/(["'\''\(])\/sw\.js/g, `$1${base}/sw.js`);
+                  if (ent.name === "manifest.webmanifest") {
+                    const manifest = JSON.parse(next);
+                    manifest.start_url = `${base}/`;
+                    manifest.scope = `${base}/`;
+                    if (Array.isArray(manifest.shortcuts)) {
+                      manifest.shortcuts = manifest.shortcuts.map((s) => ({
+                        ...s,
+                        url: s.url?.startsWith(base) ? s.url : `${base}${s.url}`,
+                      }));
+                    }
+                    next = JSON.stringify(manifest, null, 2) + "\n";
+                  }
                   if (next !== text) fs.writeFileSync(full, next, "utf8");
                 }
               }

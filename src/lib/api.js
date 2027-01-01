@@ -1,5 +1,36 @@
 const TOKEN_KEY = 'ac_auth_token';
 const VOTER_KEY = 'ac_voter_id';
+const API_BASE = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+const BASE_URL = import.meta.env.BASE_URL || '/';
+
+export function apiUrl(path = '') {
+  const raw = String(path || '');
+  if (!raw || /^https?:\/\//i.test(raw)) return raw;
+  const normalized = raw.startsWith('/') ? raw : `/${raw}`;
+  return API_BASE ? `${API_BASE}${normalized}` : normalized;
+}
+
+export function appUrl(path = '') {
+  const raw = String(path || '');
+  if (!raw) return BASE_URL;
+  if (/^(https?:)?\/\//i.test(raw)) return raw;
+  const cleanBase = BASE_URL.endsWith('/') ? BASE_URL : `${BASE_URL}/`;
+  const normalized = raw.startsWith('/') ? raw : `/${raw}`;
+  if (cleanBase !== '/' && (normalized === cleanBase.slice(0, -1) || normalized.startsWith(cleanBase))) {
+    return normalized;
+  }
+  return `${cleanBase}${normalized.slice(1)}`;
+}
+
+export function assetUrl(url = '') {
+  const raw = String(url || '').trim();
+  if (!raw) return '';
+  if (/^(https?:|data:|blob:)/i.test(raw)) return raw;
+  if (raw.startsWith('/uploads/') || raw.startsWith('uploads/')) {
+    return apiUrl(raw);
+  }
+  return appUrl(raw);
+}
 
 export function getStoredToken() {
   try {
@@ -45,7 +76,7 @@ export async function apiRequest(path, options = {}) {
 
   let res;
   try {
-    res = await fetch(path, {
+    res = await fetch(apiUrl(path), {
       ...options,
       headers,
       credentials: 'include',
@@ -58,7 +89,7 @@ export async function apiRequest(path, options = {}) {
   } catch (networkErr) {
     if (networkErr instanceof TypeError) {
       throw new Error(
-        'Cannot reach the server. Make sure the backend is running (run "npm run dev" or "npm start") and try again.'
+        'Cannot reach the server. Check your connection or backend server status and try again.'
       );
     }
     throw networkErr;
@@ -70,7 +101,10 @@ export async function apiRequest(path, options = {}) {
   const data = contentType.includes('application/json') ? await res.json() : await res.text();
 
   if (!res.ok) {
-    const err = new Error((data && data.error) || `Request failed (${res.status})`);
+    const fallbackError = !contentType.includes('application/json') && res.status === 404
+      ? 'API endpoint is unavailable on this host. Open the live backend deployment or configure VITE_API_URL.'
+      : `Request failed (${res.status})`;
+    const err = new Error((data && data.error) || fallbackError);
     err.status = res.status;
     err.data = data;
     throw err;
@@ -83,14 +117,14 @@ export async function downloadFile(url, fallbackName) {
   const token = getStoredToken();
   let res;
   try {
-    res = await fetch(url, {
+    res = await fetch(apiUrl(url), {
       credentials: 'include',
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
   } catch (networkErr) {
     if (networkErr instanceof TypeError) {
       throw new Error(
-        'Cannot reach the server. Make sure the backend is running (run "npm run dev" or "npm start") and try again.'
+        'Cannot reach the server. Check your connection or backend server status and try again.'
       );
     }
     throw networkErr;

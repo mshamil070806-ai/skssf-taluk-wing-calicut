@@ -15,7 +15,7 @@ import { Footer } from '../components/ui/Footer';
 import { AreaCrest } from '../components/ui/AreaCrest';
 import { MediaLightbox } from '../components/ui/MediaLightbox';
 import { GlassCard } from '../components/motion/GlassCard';
-import { apiRequest } from '../lib/api';
+import { apiRequest, assetUrl } from '../lib/api';
 import { formatDate, formatMonthShort, formatNumber } from '../lib/format';
 import { useToast } from '../context/ToastContext';
 
@@ -229,7 +229,7 @@ export function AreaProfilePage() {
                       >
                         {rep.evidence?.find((e) => e.mediaType === 'image')?.url ? (
                           <img
-                            src={rep.evidence.find((e) => e.mediaType === 'image').url}
+                            src={assetUrl(rep.evidence.find((e) => e.mediaType === 'image').url)}
                             alt={rep.title}
                             width={480}
                             height={300}
@@ -238,14 +238,14 @@ export function AreaProfilePage() {
                           />
                         ) : rep.evidence?.find((e) => e.mediaType === 'video')?.url ? (
                           <video
-                            src={rep.evidence.find((e) => e.mediaType === 'video').url}
+                            src={assetUrl(rep.evidence.find((e) => e.mediaType === 'video').url)}
                             preload="metadata"
                             muted
                             className="h-full w-full object-cover bg-[#0E2436]"
                           />
                         ) : area.coverImageUrl ? (
                           <img
-                            src={area.coverImageUrl}
+                            src={assetUrl(area.coverImageUrl)}
                             alt={rep.title}
                             width={480}
                             height={300}

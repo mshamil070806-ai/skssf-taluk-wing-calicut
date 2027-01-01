@@ -1,8 +1,10 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { apiRequest } from '../lib/api';
+import { apiRequest, assetUrl } from '../lib/api';
+
+const DEFAULT_LOGO = assetUrl('/images/logo.jpg');
 
 const SiteConfigContext = createContext({
-  siteLogoUrl: '/images/logo.jpg',
+  siteLogoUrl: DEFAULT_LOGO,
   districtName: 'SKSSF TWALABA WING CALICUT',
   districtNameMl: 'SKSSF ത്വലബ വിംഗ് കാലിക്കറ്റ്',
   refreshSiteConfig: () => {},
@@ -10,7 +12,7 @@ const SiteConfigContext = createContext({
 
 export function SiteConfigProvider({ children }) {
   const [siteConfig, setSiteConfig] = useState({
-    siteLogoUrl: '/images/logo.jpg',
+    siteLogoUrl: DEFAULT_LOGO,
     districtName: 'SKSSF TWALABA WING CALICUT',
     districtNameMl: 'SKSSF ത്വലബ വിംഗ് കാലിക്കറ്റ്',
   });
@@ -18,7 +20,7 @@ export function SiteConfigProvider({ children }) {
   const refreshSiteConfig = useCallback(async () => {
     try {
       const data = await apiRequest('/api/public/site-config');
-      const logo = data.siteLogoUrl || '/images/logo.jpg';
+      const logo = assetUrl(data.siteLogoUrl || '/images/logo.jpg');
       const customName =
         data.districtName && data.districtName !== 'District Committee'
           ? data.districtName

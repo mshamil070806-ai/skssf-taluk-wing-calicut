@@ -5,6 +5,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { UnreadNotice } from '../../components/ui/UnreadNotice';
 import { Podium } from '../../components/ui/TopRankings';
 import { useLiveData } from '../../lib/useLiveData';
+import { assetUrl } from '../../lib/api';
 import { formatDate, formatMarks } from '../../lib/format';
 import { useAuth } from '../../context/AuthContext';
 import { useLang } from '../../context/LangContext';
@@ -74,7 +75,7 @@ export function AreaDashboardPage() {
                 const photo = report.evidence.find(e => e.mediaType === 'image');
                 return (
                   <Link to={'/area/reports?report=' + report._id} className="home-list-link member-report" key={report._id}>
-                    {photo ? <img src={photo.url} alt="" /> : <FileText size={20} />}
+                    {photo ? <img src={assetUrl(photo.url)} alt="" /> : <FileText size={20} />}
                     <div className="min-w-0">
                       <span className="block truncate">{ml && report.titleMl || report.title}</span>
                       <small>{formatDate(report.eventDate)}</small>

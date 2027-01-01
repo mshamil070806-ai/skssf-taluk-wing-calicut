@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { UploadCloud, X, FileText, Film, Image as ImageIcon, CheckCircle2 } from 'lucide-react';
 import { AreaShell } from './AreaShell';
-import { apiRequest } from '../../lib/api';
+import { apiRequest, assetUrl } from '../../lib/api';
 import { formatBytes } from '../../lib/format';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
@@ -451,11 +451,11 @@ function ReportForm({ id }) {
                 return (
                   <div key={item.url} className="overflow-hidden rounded-xl border border-[#CFE3E0] bg-white text-xs">
                     {media === 'image' ? (
-                      <img src={item.url} alt={name} className="aspect-video w-full object-cover" />
+                      <img src={assetUrl(item.url)} alt={name} className="aspect-video w-full object-cover" />
                     ) : media === 'video' ? (
-                      <video src={item.url} controls playsInline preload="metadata" className="aspect-video w-full bg-[#0E2436]" />
+                      <video src={assetUrl(item.url)} controls playsInline preload="metadata" className="aspect-video w-full bg-[#0E2436]" />
                     ) : (
-                      <a href={item.url} target="_blank" rel="noreferrer" aria-label={`Open ${name}`} className="aspect-video flex items-center justify-center bg-[#F1F5FA]">
+                      <a href={assetUrl(item.url)} target="_blank" rel="noreferrer" aria-label={`Open ${name}`} className="aspect-video flex items-center justify-center bg-[#F1F5FA]">
                         <FileText className="h-8 w-8 text-[#BE123C]" aria-hidden="true" />
                       </a>
                     )}

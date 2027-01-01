@@ -8,11 +8,12 @@
     "dev": "concurrently -k -n api,web -c blue,yellow \"npm --prefix server run dev\" \"vite\"",
     "dev:web": "vite",
     "dev:api": "npm --prefix server run dev",
-    "build": "vite build",
+    "build": "npm --prefix server install --omit=dev --no-audit --no-fund && vite build",
+    "build:client": "vite build",
     "preview": "vite preview",
     "seed": "npm --prefix server run seed",
     "start": "node server/src/index.js",
-    "install:all": "npm install && npm --prefix server install"
+    "install:all": "npm install --include=dev && npm --prefix server install"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",

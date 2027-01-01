@@ -1,10 +1,12 @@
-const CACHE_NAME = 'skssf-calicut-shell-v4';
+const CACHE_NAME = 'skssf-calicut-shell-v5';
+const BASE = self.location.pathname.replace(/sw\.js$/, '') || '/';
 const APP_SHELL = [
-  '/',
-  '/manifest.webmanifest',
-  '/images/logo.jpg',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
+  BASE,
+  `${BASE}manifest.webmanifest`,
+  `${BASE}images/logo.jpg`,
+  `${BASE}icons/icon-192.png`,
+  `${BASE}icons/icon-512.png`,
+  `${BASE}fonts/COOPBL.TTF`,
 ];
 
 self.addEventListener('install', (event) => {
@@ -29,7 +31,14 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/uploads/')) return;
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/uploads/') ||
+    url.pathname.startsWith(`${BASE}api/`) ||
+    url.pathname.startsWith(`${BASE}uploads/`)
+  ) {
+    return;
+  }
 
   if (request.mode === 'navigate') {
     event.respondWith(
@@ -37,11 +46,11 @@ self.addEventListener('fetch', (event) => {
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('/', copy)).catch(() => {});
+            caches.open(CACHE_NAME).then((cache) => cache.put(BASE, copy)).catch(() => {});
           }
           return res;
         })
-        .catch(() => caches.match('/'))
+        .catch(() => caches.match(BASE))
     );
     return;
   }
@@ -50,7 +59,13 @@ self.addEventListener('fetch', (event) => {
     caches.match(request).then((cached) => {
       const fetchPromise = fetch(request)
         .then((res) => {
-          if (res.ok && (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/images/') || url.pathname.startsWith('/icons/'))) {
+          if (
+            res.ok &&
+            (url.pathname.startsWith(`${BASE}assets/`) ||
+              url.pathname.startsWith(`${BASE}images/`) ||
+              url.pathname.startsWith(`${BASE}icons/`) ||
+              url.pathname.startsWith(`${BASE}fonts/`))
+          ) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
           }

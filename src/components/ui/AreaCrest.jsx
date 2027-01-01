@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { assetUrl } from '../../lib/api';
 
 export function AreaCrest({ code = 'AC', logoUrl = '', rank = null, size = 44, className = '' }) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -10,7 +11,7 @@ export function AreaCrest({ code = 'AC', logoUrl = '', rank = null, size = 44, c
   if (logoUrl && !imgFailed) {
     return (
       <img
-        src={logoUrl}
+        src={assetUrl(logoUrl)}
         alt={`${code} emblem`}
         width={size}
         height={size}

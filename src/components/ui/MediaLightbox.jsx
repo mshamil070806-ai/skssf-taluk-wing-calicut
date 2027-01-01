@@ -12,6 +12,7 @@ import {
   Share2,
 } from 'lucide-react';
 import { formatDate, formatNumber } from '../../lib/format';
+import { appUrl, assetUrl } from '../../lib/api';
 
 export function MediaLightbox({ report, onClose }) {
   const [idx, setIdx] = useState(0);
@@ -43,8 +44,8 @@ export function MediaLightbox({ report, onClose }) {
 
   const handleShare = async () => {
     const shareUrl = report?.areaId?.slug
-      ? `${window.location.origin}/areas/${report.areaId.slug}`
-      : `${window.location.origin}/works`;
+      ? `${window.location.origin}${appUrl(`/areas/${report.areaId.slug}`)}`
+      : `${window.location.origin}${appUrl('/works')}`;
     try {
       if (navigator.share) {
         await navigator.share({
@@ -99,7 +100,7 @@ export function MediaLightbox({ report, onClose }) {
                 {activeMedia?.mediaType === 'video' ? (
                   <video
                     key={activeMedia.url}
-                    src={activeMedia.url}
+                    src={assetUrl(activeMedia.url)}
                     controls
                     playsInline
                     className="w-full h-full max-h-[42dvh] lg:max-h-[82dvh] object-contain"
@@ -109,7 +110,7 @@ export function MediaLightbox({ report, onClose }) {
                     <FileText className="h-14 w-14 text-[#5EEAD4] mx-auto mb-4" aria-hidden="true" />
                     <p className="font-medium text-white mb-4 break-all text-sm">{activeMedia.originalName}</p>
                     <a
-                      href={activeMedia.url}
+                      href={assetUrl(activeMedia.url)}
                       target="_blank"
                       rel="noreferrer"
                       className="liquid-btn-coral inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold"
@@ -119,7 +120,7 @@ export function MediaLightbox({ report, onClose }) {
                   </div>
                 ) : (
                   <img
-                    src={activeMedia?.url || report.areaId?.coverImageUrl || '/images/hero-civic.jpg'}
+                    src={assetUrl(activeMedia?.url || report.areaId?.coverImageUrl || '/images/hero-civic.jpg')}
                     alt={activeMedia?.caption || report.title}
                     width={960}
                     height={640}

@@ -7,6 +7,8 @@ const __dirname = path.dirname(__filename);
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
+const volumeRoot = process.env.RAILWAY_VOLUME_MOUNT_PATH?.trim() || '';
+
 export const env = {
   port: Number(process.env.PORT || 5000),
   nodeEnv: process.env.NODE_ENV || 'development',
@@ -18,10 +20,10 @@ export const env = {
   mongoUri: process.env.MONGO_URI || '',
   storageDriver: process.env.STORAGE_DRIVER || 'local',
   maxUploadMb: Number(process.env.MAX_UPLOAD_MB || 50),
-  uploadsDir: path.resolve(__dirname, '../../uploads'),
-  backupsDir: path.resolve(__dirname, '../../backups'),
+  uploadsDir: process.env.UPLOADS_DIR?.trim() || (volumeRoot ? path.join(volumeRoot, 'uploads') : path.resolve(__dirname, '../../uploads')),
+  backupsDir: process.env.BACKUPS_DIR?.trim() || (volumeRoot ? path.join(volumeRoot, 'backups') : path.resolve(__dirname, '../../backups')),
   clientDistDir: path.resolve(__dirname, '../../../dist'),
-  mongoDataDir: path.resolve(__dirname, '../../.mongo-data'),
+  mongoDataDir: process.env.MONGO_DATA_DIR?.trim() || (volumeRoot ? path.join(volumeRoot, '.mongo-data') : path.resolve(__dirname, '../../.mongo-data')),
 };
 
 if (env.isProd && !process.env.JWT_SECRET?.trim()) {

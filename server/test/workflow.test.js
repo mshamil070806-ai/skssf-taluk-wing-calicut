@@ -237,3 +237,42 @@ test('committee members keep separate reports, feedback and personal marks', asy
   assert.equal(published._id, report._id);
   assert.ok(!('adminFeedback' in published) && !('submittedBy' in published));
 });
+
+test('reverse proxy headers, CORS origin checks, and cross-site session cookies work cleanly', async () => {
+  const crossRes = await fetch(baseUrl + '/api/auth/login', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Origin: 'http://localhost:5173',
+      'X-Forwarded-For': '203.0.113.5',
+      'X-Forwarded-Proto': 'https',
+    },
+    body: JSON.stringify({ email: adminEmail, password }),
+  });
+  assert.equal(crossRes.status, 200);
+  assert.equal(crossRes.headers.get('access-control-allow-origin'), 'http://localhost:5173');
+  assert.equal(crossRes.headers.get('access-control-allow-credentials'), 'true');
+  const crossCookie = crossRes.headers.get('set-cookie') || '';
+  assert.match(crossCookie, /SameSite=None/i);
+  assert.match(crossCookie, /Secure/i);
+
+  const sameRes = await fetch(baseUrl + '/api/auth/login', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Forwarded-For': '203.0.113.5',
+      'X-Forwarded-Proto': 'https',
+    },
+    body: JSON.stringify({ email: adminEmail, password }),
+  });
+  assert.equal(sameRes.status, 200);
+  const sameCookie = sameRes.headers.get('set-cookie') || '';
+  assert.match(sameCookie, /SameSite=Lax/i);
+  assert.match(sameCookie, /Secure/i);
+
+  const blockedRes = await fetch(baseUrl + '/api/public/site-config', {
+    headers: { Origin: 'https://untrusted.example' },
+  });
+  assert.equal(blockedRes.status, 200);
+  assert.equal(blockedRes.headers.get('access-control-allow-origin'), null);
+});

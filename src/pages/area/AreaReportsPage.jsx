@@ -4,6 +4,7 @@ import { AreaShell } from './AreaShell';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Modal } from '../../components/ui/Modal';
 import { useLiveData } from '../../lib/useLiveData';
+import { assetUrl } from '../../lib/api';
 import { formatDate, formatDateTime, formatMarks, formatNumber } from '../../lib/format';
 import { useLang } from '../../context/LangContext';
 
@@ -264,18 +265,18 @@ export function AreaReportsPage() {
                   {selected.evidence.map((ev) => (
                     <div key={ev.filename} className="overflow-hidden rounded-xl border border-[#CFE3E0] bg-white/75">
                       {ev.mediaType === 'image' ? (
-                        <a href={ev.url} target="_blank" rel="noreferrer" className="block">
-                          <img src={ev.url} alt={ev.originalName} className="aspect-video w-full object-cover" />
+                        <a href={assetUrl(ev.url)} target="_blank" rel="noreferrer" className="block">
+                          <img src={assetUrl(ev.url)} alt={ev.originalName} className="aspect-video w-full object-cover" />
                         </a>
                       ) : ev.mediaType === 'video' ? (
-                        <video src={ev.url} controls playsInline preload="metadata" className="aspect-video w-full bg-[#0E2436]" />
+                        <video src={assetUrl(ev.url)} controls playsInline preload="metadata" className="aspect-video w-full bg-[#0E2436]" />
                       ) : (
-                        <a href={ev.url} target="_blank" rel="noreferrer" className="aspect-video flex flex-col items-center justify-center p-3 text-center">
+                        <a href={assetUrl(ev.url)} target="_blank" rel="noreferrer" className="aspect-video flex flex-col items-center justify-center p-3 text-center">
                           <FileText className="h-7 w-7 text-[#0E2436]" aria-hidden="true" />
                         </a>
                       )}
                       <a
-                        href={ev.url}
+                        href={assetUrl(ev.url)}
                         target="_blank"
                         rel="noreferrer"
                         className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold text-[#0F766E] truncate hover:underline"

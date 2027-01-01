@@ -1,4 +1,5 @@
 import { useSiteConfig } from '../../context/SiteConfigContext';
+import { assetUrl } from '../../lib/api';
 
 export function BrandName({ className = '' }) {
   return (
@@ -10,10 +11,11 @@ export function BrandName({ className = '' }) {
 
 export function BrandLogo({ size = 44, src, className = '' }) {
   const { siteLogoUrl } = useSiteConfig();
+  const fallback = assetUrl('/images/logo.jpg');
   return (
     <span className={'brand-emblem ' + className} style={{ width: size, height: size }}>
-      <img src={src || siteLogoUrl || '/images/logo.jpg'} alt="SKSSF emblem" width={size} height={size}
-        onError={e => { if (!e.currentTarget.src.endsWith('/images/logo.jpg')) e.currentTarget.src = '/images/logo.jpg'; }} />
+      <img src={assetUrl(src) || siteLogoUrl || fallback} alt="SKSSF emblem" width={size} height={size}
+        onError={e => { if (!e.currentTarget.src.endsWith(fallback)) e.currentTarget.src = fallback; }} />
     </span>
   );
 }

@@ -15,6 +15,19 @@ import adminRoutes from './routes/adminRoutes.js';
 
 export const app = express();
 
+// Trust the first reverse-proxy hop (Render, Railway, Cloudflare) for req.ip and req.protocol.
+app.set('trust proxy', 1);
+
+const normalizeOrigin = (value) => String(value || '').trim().replace(/\/+$/, '');
+const railwayOrigin = process.env.RAILWAY_PUBLIC_DOMAIN?.trim()
+  ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN.trim()}`
+  : '';
+const allowedOrigins = new Set(
+  [...env.clientOrigin.split(','), process.env.RENDER_EXTERNAL_URL || '', railwayOrigin]
+    .map(normalizeOrigin)
+    .filter(Boolean)
+);
+
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: 'cross-origin' },
@@ -22,9 +35,16 @@ app.use(
   })
 );
 app.use(
-  cors({
-    origin: env.clientOrigin.split(',').map((s) => s.trim()),
-    credentials: true,
+  cors((req, callback) => {
+    const reqOrigin = normalizeOrigin(req.get('origin'));
+    const host = req.get('host');
+    const hostOrigin = host ? `${req.protocol}://${host}` : '';
+    const isAllowed =
+      !reqOrigin ||
+      allowedOrigins.has('*') ||
+      reqOrigin === hostOrigin ||
+      allowedOrigins.has(reqOrigin);
+    callback(null, { origin: isAllowed ? reqOrigin || true : false, credentials: true });
   })
 );
 app.use(cookieParser());

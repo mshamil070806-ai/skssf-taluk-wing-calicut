@@ -6,7 +6,7 @@ import { Footer } from '../components/ui/Footer';
 import { AreaCrest } from '../components/ui/AreaCrest';
 import { MediaLightbox } from '../components/ui/MediaLightbox';
 import { GlassCard } from '../components/motion/GlassCard';
-import { apiRequest } from '../lib/api';
+import { apiRequest, appUrl, assetUrl } from '../lib/api';
 import { formatDate, formatNumber } from '../lib/format';
 import { useLang } from '../context/LangContext';
 import { useToast } from '../context/ToastContext';
@@ -50,8 +50,8 @@ export function WorksVotingPage() {
 
   const handleShareWork = async (w) => {
     const url = w.areaId?.slug
-      ? `${window.location.origin}/areas/${w.areaId.slug}`
-      : `${window.location.origin}/works`;
+      ? `${window.location.origin}${appUrl(`/areas/${w.areaId.slug}`)}`
+      : `${window.location.origin}${appUrl('/works')}`;
     try {
       if (navigator.share) {
         await navigator.share({ title: w.title, text: w.areaId?.name || '', url });
@@ -175,21 +175,21 @@ export function WorksVotingPage() {
                     >
                       {w.evidence?.find((e) => e.mediaType === 'image')?.url ? (
                         <img
-                          src={w.evidence.find((e) => e.mediaType === 'image').url}
+                          src={assetUrl(w.evidence.find((e) => e.mediaType === 'image').url)}
                           alt={w.title}
                           loading="lazy"
                           className="h-full w-full object-cover"
                         />
                       ) : w.evidence?.find((e) => e.mediaType === 'video')?.url ? (
                         <video
-                          src={w.evidence.find((e) => e.mediaType === 'video').url}
+                          src={assetUrl(w.evidence.find((e) => e.mediaType === 'video').url)}
                           preload="metadata"
                           muted
                           className="h-full w-full object-cover bg-[#0E2436]"
                         />
                       ) : w.areaId?.coverImageUrl ? (
                         <img
-                          src={w.areaId.coverImageUrl}
+                          src={assetUrl(w.areaId.coverImageUrl)}
                           alt={w.title}
                           loading="lazy"
                           className="h-full w-full object-cover"

@@ -5,7 +5,7 @@ import { Navbar } from '../components/ui/Navbar';
 import { Footer } from '../components/ui/Footer';
 import { AreaCrest } from '../components/ui/AreaCrest';
 import { GlassCard } from '../components/motion/GlassCard';
-import { apiRequest } from '../lib/api';
+import { apiRequest, assetUrl } from '../lib/api';
 import { formatNumber } from '../lib/format';
 import { useLang } from '../context/LangContext';
 
@@ -102,7 +102,7 @@ export function AreasDirectoryPage() {
                   <div>
                     <div className="h-40 bg-gradient-to-br from-[#0E2436] via-[#134054] to-[#0D9488] relative overflow-hidden">
                       {area.coverImageUrl ? (
-                        <img src={area.coverImageUrl} alt={area.name} loading="lazy" className="h-full w-full object-cover" />
+                        <img src={assetUrl(area.coverImageUrl)} alt={area.name} loading="lazy" className="h-full w-full object-cover" />
                       ) : (
                         <div className="h-full w-full flex items-center justify-center">
                           <AreaCrest code={area.code} logoUrl={area.logoUrl} rank={area.currentRank} size={58} />

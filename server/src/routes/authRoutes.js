@@ -6,7 +6,6 @@ import { User, profileSchema } from '../models/User.js';
 import { Area } from '../models/Area.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { authenticate, authenticateSession, optionalAuth, signToken } from '../middleware/auth.js';
-import { env } from '../config/env.js';
 import { PRIMARY_ADMIN_EMAIL } from '../config/constants.js';
 import { logAudit } from '../services/auditService.js';
 import { notify } from '../services/notificationService.js';
@@ -58,12 +57,23 @@ async function sessionDetails(user) {
   return { ...user.toSafeJSON(), area };
 }
 
-function startSession(res, user) {
+function sessionCookieOptions(req) {
+  const isHttps = req.secure || req.get('x-forwarded-proto') === 'https';
+  const origin = String(req.get('origin') || '').trim().replace(/\/+$/, '');
+  const host = req.get('host');
+  const hostOrigin = host ? `${isHttps ? 'https' : req.protocol}://${host}` : '';
+  const isCrossOriginHttps = Boolean(isHttps && origin && origin !== hostOrigin);
+  return {
+    httpOnly: true,
+    sameSite: isCrossOriginHttps ? 'none' : 'lax',
+    secure: isHttps,
+  };
+}
+
+function startSession(req, res, user) {
   const token = signToken(user);
   res.cookie('ac_token', token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: env.isProd,
+    ...sessionCookieOptions(req),
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
   return token;
@@ -140,7 +150,7 @@ router.post(
     });
 
     const details = await sessionDetails(user);
-    res.status(201).json({ token: startSession(res, user), user: details });
+    res.status(201).json({ token: startSession(req, res, user), user: details });
   })
 );
 
@@ -175,7 +185,7 @@ router.post(
       ip: req.ip,
     });
 
-    res.json({ token: startSession(res, user), user: details });
+    res.json({ token: startSession(req, res, user), user: details });
   })
 );
 
@@ -183,11 +193,7 @@ router.post(
   '/logout',
   optionalAuth,
   asyncHandler(async (req, res) => {
-    res.clearCookie('ac_token', {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: env.isProd,
-    });
+    res.clearCookie('ac_token', sessionCookieOptions(req));
     if (req.user) {
       await logAudit({
         actor: req.user,

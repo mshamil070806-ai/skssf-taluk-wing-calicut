@@ -7,7 +7,7 @@ import {
 import { AdminShell } from './AdminShell';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Modal } from '../../components/ui/Modal';
-import { apiRequest } from '../../lib/api';
+import { apiRequest, assetUrl } from '../../lib/api';
 import { formatDate, formatDateTime } from '../../lib/format';
 import { useLiveData } from '../../lib/useLiveData';
 import { useToast } from '../../context/ToastContext';
@@ -30,16 +30,16 @@ function Evidence({ files }) {
         {files.map(file => (
           <figure key={file.filename} className="min-w-0 overflow-hidden rounded-xl border border-[#dde6e2]">
             {file.mediaType === 'image' && (
-              <a href={file.url} target="_blank" rel="noreferrer" className="block bg-[#f0f6f2]">
-                <img src={file.url} alt={file.caption || file.originalName} loading="lazy"
+              <a href={assetUrl(file.url)} target="_blank" rel="noreferrer" className="block bg-[#f0f6f2]">
+                <img src={assetUrl(file.url)} alt={file.caption || file.originalName} loading="lazy"
                   className="mx-auto max-h-72 w-full object-contain" />
               </a>
             )}
             {file.mediaType === 'video' && (
-              <video src={file.url} controls preload="metadata" className="max-h-72 w-full bg-ink" />
+              <video src={assetUrl(file.url)} controls preload="metadata" className="max-h-72 w-full bg-ink" />
             )}
             <figcaption className="px-3 py-2.5 text-xs">
-              <a href={file.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 font-semibold text-leaf hover:underline">
+              <a href={assetUrl(file.url)} target="_blank" rel="noreferrer" className="flex items-center gap-2 font-semibold text-leaf hover:underline">
                 {file.mediaType === 'pdf' && <FileText size={20} className="shrink-0" aria-hidden="true" />}
                 {file.originalName}
               </a>
@@ -333,7 +333,7 @@ export function AdminEvaluationsPage() {
                     className={'flex w-full items-center gap-3 border-l-4 px-4 py-4 text-left ' +
                       (selected === rep._id ? 'border-leaf bg-[#eef6f0]' : 'border-transparent hover:bg-[#f0f6f2]')}>
                     {photo ? (
-                      <img src={photo.url} loading="lazy" alt="" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
+                      <img src={assetUrl(photo.url)} loading="lazy" alt="" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
                     ) : (
                       <span className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-[#eef6f0] text-leaf">
                         <FileText size={22} aria-hidden="true" />

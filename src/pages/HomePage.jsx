@@ -12,6 +12,7 @@ import { TopRankings } from '../components/ui/TopRankings';
 import { UnreadNotice } from '../components/ui/UnreadNotice';
 import { HeroMotionScene } from '../components/motion/HeroMotionScene';
 import { useLiveData } from '../lib/useLiveData';
+import { assetUrl } from '../lib/api';
 import { useLang } from '../context/LangContext';
 import { useAuth } from '../context/AuthContext';
 import { formatDate } from '../lib/format';
@@ -143,7 +144,7 @@ export function HomePage() {
                   const photo = w.evidence?.find(e => e.mediaType === 'image');
                   return (
                     <button type="button" className="home-list-link" key={w._id} onClick={() => setWork(w)}>
-                      {photo ? <img src={photo.url} alt="" loading="lazy" /> : <NotebookText size={22} />}
+                      {photo ? <img src={assetUrl(photo.url)} alt="" loading="lazy" /> : <NotebookText size={22} />}
                       <span className="min-w-0">
                         <strong className="block truncate">{ml && w.titleMl || w.title}</strong>
                         <small>{w.areaId?.name} · {formatDate(w.eventDate)}</small>
